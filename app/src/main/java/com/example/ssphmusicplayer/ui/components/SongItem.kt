@@ -1,4 +1,4 @@
-package com.example.ssphmusicplayer
+package com.example.ssphmusicplayer.ui.components
 
 import android.content.Context
 import android.net.Uri
@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ssphmusicplayer.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat

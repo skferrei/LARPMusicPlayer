@@ -1,4 +1,4 @@
-package com.example.ssphmusicplayer
+package com.example.ssphmusicplayer.model
 
 import android.net.Uri
 

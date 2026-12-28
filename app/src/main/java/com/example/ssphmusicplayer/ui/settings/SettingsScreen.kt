@@ -1,4 +1,4 @@
-package com.example.ssphmusicplayer
+package com.example.ssphmusicplayer.ui.settings
 
 import android.content.Intent
 import android.net.Uri

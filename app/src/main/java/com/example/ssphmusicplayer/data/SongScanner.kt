@@ -1,10 +1,11 @@
-package com.example.ssphmusicplayer
+package com.example.ssphmusicplayer.data
 
 import android.content.ContentUris
 import android.content.Context
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.MediaStore.Audio.Media
+import com.example.ssphmusicplayer.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

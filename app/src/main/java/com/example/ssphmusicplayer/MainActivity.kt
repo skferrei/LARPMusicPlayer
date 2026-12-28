@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -51,6 +53,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.ssphmusicplayer.data.scanSongs
+import com.example.ssphmusicplayer.model.Song
+import com.example.ssphmusicplayer.playback.PlayerState
+import com.example.ssphmusicplayer.playback.rememberPlayerState
+import com.example.ssphmusicplayer.ui.components.SongItem
+import com.example.ssphmusicplayer.ui.settings.SettingsScreen
 import com.example.ssphmusicplayer.ui.theme.SSPHMusicPlayerTheme
 import kotlinx.coroutines.launch
 
@@ -72,6 +80,7 @@ private val tabTitles = listOf("All Songs", "Playlists", "Artists", "Albums", "F
 @Composable
 fun MainScreen() {
     // Only screen state: index of the selected tab
+    val player = rememberPlayerState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
@@ -128,7 +137,7 @@ fun MainScreen() {
                 }
             }
         },
-        bottomBar = { PlayerBar() }
+        bottomBar = { PlayerBar(player) }
     ) { innerPadding ->
         // Placeholder tab content
         Box(
@@ -159,7 +168,11 @@ fun MainScreen() {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         if (list.isEmpty()) item { Text("No songs found") }
                         items(list, key = { it.uri.toString() }) { song ->
-                            SongItem(song = song, onMoreClick = { /* TODO: song options */ })
+                            SongItem(
+                                song = song,
+                                onMoreClick = { /* TODO: song options */ },
+                                modifier = Modifier.clickable { player.play(song) }
+                            )
                         }
                     }
                 }
@@ -188,7 +201,7 @@ fun MusicTopBar(onSettingsClick: () -> Unit) {
 }
 
 @Composable
-fun PlayerBar() {
+fun PlayerBar(player: PlayerState) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
@@ -199,14 +212,22 @@ fun PlayerBar() {
                 .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "No track",
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = { /* TODO: play / pause */ }) {
-                Icon(Icons.Default.PlayArrow, contentDescription = "Play")
+            Column(modifier = Modifier.weight(1f)) {
+                Text(player.title ?: "No track", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (player.title != null) {
+                    Text(
+                        text = "${player.artist} • ${player.album}",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            IconButton(onClick = player::togglePlayPause) {
+                Icon(
+                    if (player.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (player.isPlaying) "Pause" else "Play"
+                )
             }
             IconButton(onClick = { /* TODO: queue */ }) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue")
