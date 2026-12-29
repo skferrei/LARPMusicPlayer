@@ -101,7 +101,7 @@ fun NowPlayingScreen(player: PlayerState, onBack: () -> Unit, onQueueClick: () -
     BackHandler(onBack = onBack)
 
     if (addingToPlaylist && id != null) {
-        AddToPlaylistDialog(songId = id, onDismiss = { addingToPlaylist = false })
+        AddToPlaylistDialog(songIds = listOf(id), onDismiss = { addingToPlaylist = false })
     }
 
     Scaffold { innerPadding ->

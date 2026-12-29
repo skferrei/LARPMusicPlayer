@@ -147,7 +147,7 @@ fun SongOptionsSheet(
     }
 
     if (addingToPlaylist) {
-        AddToPlaylistDialog(songId = id, onDismiss = { addingToPlaylist = false })
+        AddToPlaylistDialog(songIds = listOf(id), onDismiss = { addingToPlaylist = false })
     }
 
     if (confirmDelete) {
@@ -180,7 +180,7 @@ private fun Tile(icon: ImageVector, label: String, modifier: Modifier, onClick: 
 }
 
 @Composable
-private fun Action(icon: ImageVector, label: String, onClick: (() -> Unit)? = null) {
+internal fun Action(icon: ImageVector, label: String, onClick: (() -> Unit)? = null) {
     ListItem(
         headlineContent = { Text(label) },
         leadingContent = { Icon(icon, contentDescription = null) },

@@ -129,6 +129,26 @@ class PlayerState(private val store: QueueStore) {
         else player.moveMediaItem(from, player.mediaItemCount - 1)
     }
 
+    // Same as above for a whole artist or album, keeping its order
+    fun playNext(songs: List<Song>) = insert(songs, next = true)
+
+    fun addToQueue(songs: List<Song>) = insert(songs, next = false)
+
+    private fun insert(songs: List<Song>, next: Boolean) {
+        val player = controller ?: return
+        if (queue.isEmpty()) {
+            player.setMediaItems(songs.map { it.toMediaItem() })
+            player.prepare()
+            return
+        }
+        // The current song stays where it is, the others are moved rather than duplicated
+        val current = player.currentMediaItem?.mediaId
+        val items = songs.filter { it.uri.toString() != current }.map { it.toMediaItem() }
+        remove(items.map { it.mediaId }.toSet())
+        if (next) player.addMediaItems(player.currentMediaItemIndex + 1, items)
+        else player.addMediaItems(items)
+    }
+
     // Empty queue: the song is loaded but stays paused
     private fun startQueueWith(song: Song) {
         controller?.setMediaItem(song.toMediaItem())

@@ -40,7 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.larpmusicplayer.model.DEFAULT_SORT
 import com.example.larpmusicplayer.model.SongField
+import com.example.larpmusicplayer.ui.components.GroupOptionsSheet
 import com.example.larpmusicplayer.model.albumKey
 import com.example.larpmusicplayer.model.artistKey
 import com.example.larpmusicplayer.playback.rememberPlayerState
@@ -97,6 +99,9 @@ fun MainScreen(
 
     // Song whose options sheet is open
     var optionsId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // Artist or album whose options sheet is open (same format as the pages)
+    var groupOptions by rememberSaveable { mutableStateOf<String?>(null) }
 
     // From the notification: Back will then lead to All Songs
     LaunchedEffect(openNowPlaying) {
@@ -226,6 +231,7 @@ fun MainScreen(
                                 sort = viewModel.artistSort,
                                 onSortSelected = { viewModel.artistSort = it },
                                 onOpen = { openPage(ARTIST + it.key) },
+                                onMoreClick = { groupOptions = ARTIST + it.key },
                                 listState = artistListState
                             )
                             tab == 3 -> GroupsTab(
@@ -234,6 +240,7 @@ fun MainScreen(
                                 sort = viewModel.albumSort,
                                 onSortSelected = { viewModel.albumSort = it },
                                 onOpen = { openPage(ALBUM + it.key) },
+                                onMoreClick = { groupOptions = ALBUM + it.key },
                                 listState = albumListState
                             )
                             else -> SongList(
@@ -251,6 +258,22 @@ fun MainScreen(
                     }
                 }
             }
+        }
+    }
+
+    groupOptions?.let { target ->
+        val group = if (target.startsWith(ALBUM)) {
+            viewModel.albums.find { it.key == target.removePrefix(ALBUM) }
+        } else {
+            viewModel.artists.find { it.key == target.removePrefix(ARTIST) }
+        }
+        if (group != null) {
+            GroupOptionsSheet(
+                group = group,
+                songs = viewModel.sorted(group.songs, DEFAULT_SORT),
+                player = player,
+                onDismiss = { groupOptions = null }
+            )
         }
     }
 

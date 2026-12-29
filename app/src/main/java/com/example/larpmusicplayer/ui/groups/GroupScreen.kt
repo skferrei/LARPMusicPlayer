@@ -14,14 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import com.example.larpmusicplayer.model.DEFAULT_SORT
 import com.example.larpmusicplayer.model.Song
 import com.example.larpmusicplayer.model.SongField
 import com.example.larpmusicplayer.model.SongGroup
@@ -42,8 +37,8 @@ fun GroupScreen(
     onQueueClick: () -> Unit,
     onMoreClick: (Song) -> Unit
 ) {
-    // Starts at the default each time a page is opened
-    var order by rememberSaveable { mutableStateOf(DEFAULT_SORT) }
+    val isAlbum = hiddenField == SongField.ALBUM
+    val order = if (isAlbum) viewModel.albumPageSort else viewModel.artistPageSort
 
     BackHandler(onBack = onBack)
 
@@ -78,7 +73,13 @@ fun GroupScreen(
                     songs = songs,
                     sortOrder = order,
                     sortFields = SongField.entries - hiddenField,
-                    onSortSelected = { order = it },
+                    onSortSelected = {
+                        if (isAlbum) {
+                            viewModel.albumPageSort = it
+                        } else {
+                            viewModel.artistPageSort = it
+                        }
+                    },
                     playCounts = counts,
                     isRefreshing = viewModel.isRefreshing,
                     onRefresh = viewModel::refresh,

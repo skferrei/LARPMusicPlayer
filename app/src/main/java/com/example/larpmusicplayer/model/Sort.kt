@@ -29,6 +29,15 @@ enum class GroupField(override val label: String, override val kind: SortKind) :
     SONGS("Number of songs", SortKind.SONGS)
 }
 
+enum class PlaylistField(
+    override val label: String,
+    override val kind: SortKind
+) : SortField {
+    NAME("Playlist name", SortKind.TEXT),
+    SONGS("Number of songs", SortKind.SONGS),
+    CREATED("Creation date", SortKind.DATE)
+}
+
 val DEFAULT_SORT = Sort(SongField.DATE) // newest first
 
 fun <T> Comparator<T>.reversedIf(condition: Boolean): Comparator<T> =

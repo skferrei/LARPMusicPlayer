@@ -30,9 +30,12 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
     var isRefreshing by mutableStateOf(false)
         private set
 
-    var sortOrder by mutableStateOf(DEFAULT_SORT)
-    var artistSort by mutableStateOf(Sort(GroupField.NAME))
-    var albumSort by mutableStateOf(Sort(GroupField.NAME))
+    // One remembered sort per tab, one for all artist pages and one for all album pages
+    var sortOrder by repository.sorts.state("songs", SongField.entries, DEFAULT_SORT)
+    var artistSort by repository.sorts.state("artists", GroupField.entries, Sort(GroupField.NAME))
+    var albumSort by repository.sorts.state("albums", GroupField.entries, Sort(GroupField.NAME))
+    var artistPageSort by repository.sorts.state("artistPage", SongField.entries, DEFAULT_SORT)
+    var albumPageSort by repository.sorts.state("albumPage", SongField.entries, DEFAULT_SORT)
     var playCounts by mutableStateOf(emptyMap<String, Int>())
         private set
 

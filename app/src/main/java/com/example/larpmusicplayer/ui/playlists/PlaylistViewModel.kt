@@ -10,6 +10,9 @@ import com.example.larpmusicplayer.data.FAVORITES_ID
 import com.example.larpmusicplayer.data.Playlist
 import com.example.larpmusicplayer.data.PlaylistDatabase
 import com.example.larpmusicplayer.data.PlaylistSong
+import com.example.larpmusicplayer.data.SortStore
+import com.example.larpmusicplayer.model.PlaylistField
+import com.example.larpmusicplayer.model.Sort
 import kotlinx.coroutines.launch
 
 class PlaylistViewModel(app: Application) : AndroidViewModel(app) {
@@ -19,6 +22,8 @@ class PlaylistViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var entries by mutableStateOf(emptyList<PlaylistSong>())
         private set
+
+    var sort by SortStore(app).state("playlists", PlaylistField.entries, Sort(PlaylistField.NAME))
 
     init {
         // Favorites always exists (ignored if already there)
@@ -34,6 +39,16 @@ class PlaylistViewModel(app: Application) : AndroidViewModel(app) {
     fun create(name: String, onCreated: (Long) -> Unit = {}) {
         viewModelScope.launch {
             onCreated(dao.insert(Playlist(name = name.trim())))
+        }
+    }
+
+    // Songs already in a playlist are ignored; the times keep the given order
+    fun addAll(songIds: List<String>, playlistIds: Collection<Long>) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            dao.add(playlistIds.flatMap { playlist ->
+                songIds.mapIndexed { i, song -> PlaylistSong(playlist, song, now + i) }
+            })
         }
     }
 

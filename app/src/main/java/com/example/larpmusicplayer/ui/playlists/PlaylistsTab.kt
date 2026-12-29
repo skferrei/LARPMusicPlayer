@@ -1,8 +1,5 @@
 package com.example.larpmusicplayer.ui.playlists
 
-import com.example.larpmusicplayer.model.Sort
-import com.example.larpmusicplayer.model.SortField
-import com.example.larpmusicplayer.model.SortKind
 import com.example.larpmusicplayer.model.reversedIf
 import com.example.larpmusicplayer.ui.components.SortButton
 import androidx.activity.compose.BackHandler
@@ -30,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,17 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.larpmusicplayer.data.FAVORITES_ID
 import com.example.larpmusicplayer.data.Playlist
+import com.example.larpmusicplayer.model.PlaylistField
 import com.example.larpmusicplayer.model.Song
 import com.example.larpmusicplayer.ui.components.SongItem
-
-private enum class PlaylistField(
-    override val label: String,
-    override val kind: SortKind
-) : SortField {
-    NAME("Playlist name", SortKind.TEXT),
-    SONGS("Number of songs", SortKind.SONGS),
-    CREATED("Creation date", SortKind.DATE)
-}
 
 @Composable
 fun PlaylistsTab(
@@ -63,7 +51,7 @@ fun PlaylistsTab(
     val songsById = remember(songs) { songs.associateBy { it.uri.toString() } }
     fun songsOf(id: Long) = viewModel.songIds(id).mapNotNull { songsById[it] }
 
-    var sort by rememberSaveable { mutableStateOf(Sort(PlaylistField.NAME)) }
+    val sort = viewModel.sort
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
@@ -114,7 +102,7 @@ fun PlaylistsTab(
             IconButton(onClick = { creating = true }) {
                 Icon(Icons.Default.Add, contentDescription = "New playlist")
             }
-            SortButton(PlaylistField.entries, sort, onSelected = { sort = it })
+            SortButton(PlaylistField.entries, sort, onSelected = { viewModel.sort = it })
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(sorted, key = { it.id }) { playlist ->

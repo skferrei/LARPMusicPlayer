@@ -41,7 +41,7 @@ fun NameDialog(title: String, initial: String, onConfirm: (String) -> Unit, onDi
 
 @Composable
 fun AddToPlaylistDialog(
-    songId: String,
+    songIds: List<String>,
     onDismiss: () -> Unit,
     viewModel: PlaylistViewModel = viewModel()
 ) {
@@ -57,7 +57,8 @@ fun AddToPlaylistDialog(
                 LazyColumn(Modifier.heightIn(max = 300.dp)) {
                     items(viewModel.playlists.sortedBy { it.id != 1L }) { playlist ->
                         // Already in this playlist: ticked and locked
-                        val present = songId in viewModel.songIds(playlist.id)
+                        val inPlaylist = viewModel.songIds(playlist.id).toHashSet()
+                        val present = songIds.all { it in inPlaylist }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = present || playlist.id in checked,
@@ -74,7 +75,7 @@ fun AddToPlaylistDialog(
         },
         confirmButton = {
             TextButton(enabled = checked.isNotEmpty(), onClick = {
-                viewModel.add(songId, checked)
+                viewModel.addAll(songIds, checked)
                 onDismiss()
             }) { Text("Add") }
         },
