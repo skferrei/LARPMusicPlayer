@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -66,7 +68,13 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
-fun NowPlayingScreen(player: PlayerState, onBack: () -> Unit, onQueueClick: () -> Unit) {
+fun NowPlayingScreen(
+    player: PlayerState,
+    onBack: () -> Unit,
+    onQueueClick: () -> Unit,
+    onArtistClick: (() -> Unit)?, // null if there is no artist page to open
+    onAlbumClick: (() -> Unit)? // null if there is no album page to open
+) {
     val context = LocalContext.current
     val id = player.currentId
     val playlists: PlaylistViewModel = viewModel()
@@ -136,14 +144,18 @@ fun NowPlayingScreen(player: PlayerState, onBack: () -> Unit, onQueueClick: () -
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = player.artist,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clickable(enabled = onArtistClick != null) { onArtistClick?.invoke() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 IconButton(onClick = { id?.let { playlists.toggleFavorite(it) } }) {
@@ -155,6 +167,9 @@ fun NowPlayingScreen(player: PlayerState, onBack: () -> Unit, onQueueClick: () -
                 }
                 IconButton(onClick = { addingToPlaylist = id != null }) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Add to playlist")
+                }
+                IconButton(onClick = { onAlbumClick?.invoke() }, enabled = onAlbumClick != null) {
+                    Icon(Icons.Default.Album, contentDescription = "Go to album")
                 }
                 IconButton(onClick = onQueueClick) {
                     Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue")

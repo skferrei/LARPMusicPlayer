@@ -154,11 +154,19 @@ fun MainScreen(
                 onMoreClick = { optionsId = it.uri.toString() },
                 onBack = { closePage() }
             )
-            page == NOW_PLAYING -> NowPlayingScreen(
-                player = player,
-                onBack = { closePage() },
-                onQueueClick = { openPage(QUEUE) }
-            )
+            page == NOW_PLAYING -> {
+                val song = viewModel.songs?.find { it.uri.toString() == player.currentId }
+                // Null if the group does not exist (ex: all its songs are hidden)
+                val artistKey = song?.artistKey?.takeIf { key -> viewModel.artists.any { it.key == key } }
+                val albumKey = song?.albumKey?.takeIf { key -> viewModel.albums.any { it.key == key } }
+                NowPlayingScreen(
+                    player = player,
+                    onBack = { closePage() },
+                    onQueueClick = { openPage(QUEUE) },
+                    onArtistClick = artistKey?.let { { openPage(ARTIST + it) } },
+                    onAlbumClick = albumKey?.let { { openPage(ALBUM + it) } }
+                )
+            }
             page != null -> {
                 val isAlbum = page.startsWith(ALBUM)
                 GroupScreen(
