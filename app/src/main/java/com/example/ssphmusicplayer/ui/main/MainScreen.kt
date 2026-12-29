@@ -63,7 +63,11 @@ private val tabTitles = listOf("All Songs", "Playlists", "Artists", "Albums", "F
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)) {
+fun MainScreen(
+    openNowPlaying: Boolean = false,
+    onNowPlayingOpened: () -> Unit = {},
+    viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)
+) {
     // UI-only state: selected tab and settings page
     val player = rememberPlayerState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -76,6 +80,17 @@ fun MainScreen(viewModel: MainViewModel = viewModel(factory = MainViewModel.Fact
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+
+    // From the notification: Back will then lead to All Songs
+    LaunchedEffect(openNowPlaying) {
+        if (openNowPlaying) {
+            selectedTab = 0
+            showSettings = false
+            showQueue = false
+            showNowPlaying = true
+            onNowPlayingOpened()
+        }
+    }
 
     // Permission needed to read the system audio index
     val permission = if (Build.VERSION.SDK_INT >= 33) {

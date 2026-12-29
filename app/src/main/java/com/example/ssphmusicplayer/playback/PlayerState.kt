@@ -1,6 +1,7 @@
 package com.example.ssphmusicplayer.playback
 
 import android.content.ComponentName
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -15,19 +16,21 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.example.ssphmusicplayer.data.QueueStore
 import com.example.ssphmusicplayer.model.Song
 
 // What the UI knows about the player
-class PlayerState {
-    // Shared by all instances, so it survives screen rotation
-    companion object {
-        private var originalOrder = emptyList<String>()
-        private val isShuffledState = mutableStateOf(false)
-    }
+class PlayerState(private val store: QueueStore) {
+    private var originalOrder = store.loadOriginalOrder()
+    private var shuffledState by mutableStateOf(store.isShuffled)
 
+    // Saved on every change
     var isShuffled: Boolean
-        get() = isShuffledState.value
-        private set(value) { isShuffledState.value = value }
+        get() = shuffledState
+        private set(value) {
+            shuffledState = value
+            store.isShuffled = value
+        }
 
     var controller: MediaController? = null
     var title by mutableStateOf<String?>(null)
@@ -87,6 +90,7 @@ class PlayerState {
 
     fun playQueue(songs: List<Song>, startIndex: Int) {
         originalOrder = songs.map { it.uri.toString() }
+        store.saveOriginalOrder(originalOrder)
         isShuffled = false
         controller?.run {
             setMediaItems(songs.map { it.toMediaItem() }, startIndex, 0L)
@@ -152,6 +156,7 @@ class PlayerState {
     fun clear() {
         controller?.clearMediaItems()
         originalOrder = emptyList()
+        store.saveOriginalOrder(originalOrder)
         isShuffled = false
     }
 
@@ -194,10 +199,13 @@ class PlayerState {
 fun rememberPlayerState(): PlayerState {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
-    val state = remember { PlayerState() }
+    val state = remember { PlayerState(QueueStore(context.applicationContext)) }
 
     DisposableEffect(Unit) {
         if (isPreview) return@DisposableEffect onDispose {}
+
+        // A started service survives the app closing, even if nothing was played yet
+        runCatching { context.startService(Intent(context, PlaybackService::class.java)) }
 
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
