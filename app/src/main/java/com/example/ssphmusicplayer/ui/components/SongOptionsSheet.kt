@@ -1,5 +1,9 @@
 package com.example.ssphmusicplayer.ui.components
 
+import androidx.compose.material.icons.filled.Delete
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ssphmusicplayer.ui.playlists.AddToPlaylistDialog
+import com.example.ssphmusicplayer.ui.playlists.PlaylistViewModel
 import android.app.Activity
 import android.provider.MediaStore
 import android.text.format.DateUtils
@@ -55,6 +59,7 @@ import com.example.ssphmusicplayer.playback.PlayerState
 fun SongOptionsSheet(
     song: Song,
     player: PlayerState,
+    fromPlaylistId: Long?, // set when opened from a playlist
     onHide: () -> Unit,
     onDeleted: () -> Unit,
     onDismiss: () -> Unit
@@ -62,6 +67,8 @@ fun SongOptionsSheet(
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     val id = song.uri.toString()
+    val playlists: PlaylistViewModel = viewModel()
+    var addingToPlaylist by remember { mutableStateOf(false) }
 
     // Android shows its own permission dialog before deleting the file
     val deleteLauncher = rememberLauncherForActivityResult(
@@ -69,6 +76,7 @@ fun SongOptionsSheet(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             player.remove(setOf(id))
+            playlists.removeEverywhere(id)
             onDeleted()
             onDismiss()
         }
@@ -124,8 +132,20 @@ fun SongOptionsSheet(
                 player.addToQueue(song)
                 onDismiss()
             }
-            Action(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist (coming soon)")
+            Action(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist") {
+                addingToPlaylist = true
+            }
+            if (fromPlaylistId != null) {
+                Action(Icons.Default.Delete, "Remove from this playlist") {
+                    playlists.remove(fromPlaylistId, id)
+                    onDismiss()
+                }
+            }
         }
+    }
+
+    if (addingToPlaylist) {
+        AddToPlaylistDialog(songId = id, onDismiss = { addingToPlaylist = false })
     }
 
     if (confirmDelete) {

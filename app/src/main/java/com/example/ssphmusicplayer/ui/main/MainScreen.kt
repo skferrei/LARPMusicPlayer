@@ -1,5 +1,6 @@
 package com.example.ssphmusicplayer.ui.main
 
+import com.example.ssphmusicplayer.ui.playlists.PlaylistsTab
 import com.example.ssphmusicplayer.ui.components.SongOptionsSheet
 import android.Manifest
 import android.content.pm.PackageManager
@@ -82,6 +83,8 @@ fun MainScreen(
     var showQueue by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
+    var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
+
     // Song whose options sheet is open
     var optionsId by rememberSaveable { mutableStateOf<String?>(null) }
     val optionsSheet: @Composable () -> Unit = {
@@ -89,6 +92,7 @@ fun MainScreen(
             SongOptionsSheet(
                 song = song,
                 player = player,
+                fromPlaylistId = openPlaylistId.takeIf { selectedTab == 1 && !showQueue },
                 onHide = { viewModel.setHidden(song, true) },
                 onDeleted = viewModel::loadSongs,
                 onDismiss = { optionsId = null }
@@ -194,11 +198,19 @@ fun MainScreen(
         ) {
             val list = viewModel.sortedSongs
             when {
-                selectedTab != 0 -> Text(tabTitles[selectedTab])
+                selectedTab > 1 -> Text(tabTitles[selectedTab])
                 !hasPermission -> TextButton(onClick = { permissionLauncher.launch(permission) }) {
                     Text("Allow access to audio files")
                 }
                 list == null -> Text("Scanning...")
+                selectedTab == 1 -> PlaylistsTab(
+                    songs = viewModel.visibleSongs.orEmpty(),
+                    openId = openPlaylistId,
+                    onOpen = { openPlaylistId = it },
+                    onPlay = player::playQueue,
+                    onShuffle = { if (it.isNotEmpty()) player.playQueue(it.shuffled(), 0) },
+                    onMoreClick = { optionsId = it.uri.toString() }
+                )
                 else -> Column(modifier = Modifier.fillMaxSize()) {
                     val order = viewModel.sortOrder
                     SongListHeader(

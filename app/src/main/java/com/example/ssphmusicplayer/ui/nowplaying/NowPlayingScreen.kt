@@ -1,5 +1,12 @@
 package com.example.ssphmusicplayer.ui.nowplaying
 
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ssphmusicplayer.data.FAVORITES_ID
+import com.example.ssphmusicplayer.ui.playlists.AddToPlaylistDialog
+import com.example.ssphmusicplayer.ui.playlists.PlaylistViewModel
 import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -62,6 +69,9 @@ import java.util.Locale
 fun NowPlayingScreen(player: PlayerState, onBack: () -> Unit, onQueueClick: () -> Unit) {
     val context = LocalContext.current
     val id = player.currentId
+    val playlists: PlaylistViewModel = viewModel()
+    var addingToPlaylist by remember { mutableStateOf(false) }
+    val isFavorite = id != null && id in playlists.songIds(FAVORITES_ID)
 
     // Large cover of the current song
     val cover by produceState<ImageBitmap?>(null, id) {
@@ -89,6 +99,10 @@ fun NowPlayingScreen(player: PlayerState, onBack: () -> Unit, onQueueClick: () -
     }
 
     BackHandler(onBack = onBack)
+
+    if (addingToPlaylist && id != null) {
+        AddToPlaylistDialog(songId = id, onDismiss = { addingToPlaylist = false })
+    }
 
     Scaffold { innerPadding ->
         Column(
@@ -132,10 +146,14 @@ fun NowPlayingScreen(player: PlayerState, onBack: () -> Unit, onQueueClick: () -
             Spacer(Modifier.height(16.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                IconButton(onClick = { /* TODO: add to or remove from Favorites */ }) {
-                    Icon(Icons.Default.FavoriteBorder, contentDescription = "Like")
+                IconButton(onClick = { id?.let { playlists.toggleFavorite(it) } }) {
+                    Icon(
+                        if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "Like",
+                        tint = if (isFavorite) Color.Red else LocalContentColor.current
+                    )
                 }
-                IconButton(onClick = { /* TODO: add to playlist popup */ }) {
+                IconButton(onClick = { addingToPlaylist = id != null }) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Add to playlist")
                 }
                 IconButton(onClick = onQueueClick) {
