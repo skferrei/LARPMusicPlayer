@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SSPH Music Player"
+rootProject.name = "LARP Music Player"
 include(":app")

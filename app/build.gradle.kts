@@ -5,13 +5,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.ssphmusicplayer"
+    namespace = "com.example.larpmusicplayer"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.ssphmusicplayer"
+        applicationId = "com.example.larpmusicplayer"
         minSdk = 30
         targetSdk = 37
         versionCode = 1
