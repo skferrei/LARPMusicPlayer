@@ -27,6 +27,7 @@ import com.example.larpmusicplayer.model.SortOrder
 fun SongListHeader(
     count: Int,
     sortOrder: SortOrder,
+    options: List<SortOrder> = SortOrder.entries,
     onSortSelected: (SortOrder) -> Unit,
     onShuffleClick: () -> Unit
 ) {
@@ -47,7 +48,7 @@ fun SongListHeader(
         Box {
             TextButton(onClick = { expanded = true }) { Text("Sort: ${sortOrder.label}") }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                SortOrder.entries.forEach { order ->
+                options.forEach { order ->
                     DropdownMenuItem(
                         text = { Text(order.label) },
                         onClick = {

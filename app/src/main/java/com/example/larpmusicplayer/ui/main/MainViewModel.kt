@@ -12,6 +12,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.larpmusicplayer.data.MusicRepository
 import com.example.larpmusicplayer.model.Song
 import com.example.larpmusicplayer.model.SortOrder
+import com.example.larpmusicplayer.model.Artist
+import com.example.larpmusicplayer.model.ArtistSort
+import com.example.larpmusicplayer.model.DEFAULT_SORT
+import com.example.larpmusicplayer.model.artistKey
 import kotlinx.coroutines.launch
 import java.text.Collator
 
@@ -22,7 +26,7 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
     var isRefreshing by mutableStateOf(false)
         private set
 
-    var sortOrder by mutableStateOf(SortOrder.NEWEST)
+    var sortOrder by mutableStateOf(DEFAULT_SORT)
     var playCounts by mutableStateOf(emptyMap<String, Int>())
         private set
 
@@ -30,6 +34,31 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
 
     val visibleSongs by derivedStateOf { songs?.filter { it.uri.toString() !in hiddenIds } }
     val hiddenSongs by derivedStateOf { songs.orEmpty().filter { it.uri.toString() in hiddenIds } }
+
+    var artistSort by mutableStateOf(ArtistSort.NAME)
+
+    val artists by derivedStateOf {
+        visibleSongs.orEmpty().groupBy { it.artistKey }.map { (key, songs) ->
+            val newest = songs.maxBy { it.dateModified }
+            // Change the last argument later to use the latest album cover
+            Artist(key, newest.artist.trim(), songs, newest.uri)
+        }
+    }
+
+    val sortedArtists by derivedStateOf {
+        val collator = Collator.getInstance()
+        val byName = Comparator<Artist> { a, b -> collator.compare(a.name, b.name) }
+        artists.sortedWith(
+            when (artistSort) {
+                ArtistSort.NAME -> byName
+                ArtistSort.NAME_DESC -> byName.reversed()
+                ArtistSort.COUNT ->
+                    compareByDescending<Artist> { it.songs.size }.then(byName)
+            }
+        )
+    }
+
+    fun sorted(songs: List<Song>, order: SortOrder) = songs.sortedWith(comparator(order))
 
     fun setHidden(song: Song, hidden: Boolean) {
         val id = song.uri.toString()

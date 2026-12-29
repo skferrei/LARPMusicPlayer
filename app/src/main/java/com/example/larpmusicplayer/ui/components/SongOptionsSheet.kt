@@ -60,6 +60,7 @@ fun SongOptionsSheet(
     song: Song,
     player: PlayerState,
     fromPlaylistId: Long?, // set when opened from a playlist
+    onGoToArtist: (() -> Unit)?, // null: greyed out
     onHide: () -> Unit,
     onDeleted: () -> Unit,
     onDismiss: () -> Unit
@@ -108,7 +109,7 @@ fun SongOptionsSheet(
 
             // Grid: greyed out actions are not built yet
             Row(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-                Tile(Icons.Default.Person, "Go to artist", Modifier.weight(1f))
+                Tile(Icons.Default.Person, "Go to artist", Modifier.weight(1f), onGoToArtist)
                 Tile(Icons.Default.Album, "Go to album", Modifier.weight(1f))
                 Tile(Icons.Default.Image, "Change cover", Modifier.weight(1f))
             }

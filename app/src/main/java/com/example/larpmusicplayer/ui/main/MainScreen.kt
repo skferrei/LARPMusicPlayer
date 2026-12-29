@@ -1,24 +1,16 @@
 package com.example.larpmusicplayer.ui.main
 
-import com.example.larpmusicplayer.ui.playlists.PlaylistsTab
-import com.example.larpmusicplayer.ui.components.SongOptionsSheet
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -27,21 +19,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,19 +38,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.larpmusicplayer.model.artistKey
 import com.example.larpmusicplayer.playback.rememberPlayerState
+import com.example.larpmusicplayer.ui.artists.ArtistScreen
+import com.example.larpmusicplayer.ui.artists.ArtistsTab
 import com.example.larpmusicplayer.ui.components.PlayerBar
-import com.example.larpmusicplayer.model.SortOrder
-import com.example.larpmusicplayer.ui.components.SongItem
-import com.example.larpmusicplayer.ui.components.SongListHeader
-import com.example.larpmusicplayer.ui.components.formatDate
+import com.example.larpmusicplayer.ui.components.SongList
+import com.example.larpmusicplayer.ui.components.SongOptionsSheet
 import com.example.larpmusicplayer.ui.nowplaying.NowPlayingScreen
+import com.example.larpmusicplayer.ui.playlists.PlaylistsTab
 import com.example.larpmusicplayer.ui.queue.QueueScreen
 import com.example.larpmusicplayer.ui.settings.SettingsScreen
 import com.example.larpmusicplayer.ui.theme.LARPMusicPlayerTheme
-import kotlinx.coroutines.launch
 
 private val tabTitles = listOf("All Songs", "Playlists", "Artists", "Albums", "Files")
+
+private const val QUEUE = "queue"
+private const val NOW_PLAYING = "nowPlaying"
+private const val ARTIST = "artist:" // followed by the artist key
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,43 +64,39 @@ fun MainScreen(
     onNowPlayingOpened: () -> Unit = {},
     viewModel: MainViewModel = viewModel(factory = MainViewModel.Factory)
 ) {
-    // UI-only state: selected tab and settings page
     val player = rememberPlayerState()
+    val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    // True once about 20 songs have been scrolled past
-    val showScrollTop by remember { derivedStateOf { listState.firstVisibleItemIndex >= 20 } }
+    val artistListState = rememberLazyListState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
-
-    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
-    var showQueue by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-
     var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    // Pages opened above the tabs, the last one is displayed
+    var pages by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // Keeps the scroll position of the pages underneath
+    val stateHolder = rememberSaveableStateHolder()
+    fun stateKey(index: Int) = "$index:${pages[index]}"
+    fun openPage(page: String) {
+        if (pages.lastOrNull() != page) pages = pages + page
+    }
+    fun closePage() {
+        if (pages.isEmpty()) return
+        stateHolder.removeState(stateKey(pages.lastIndex))
+        pages = pages.dropLast(1)
+    }
+    val page = pages.lastOrNull()
 
     // Song whose options sheet is open
     var optionsId by rememberSaveable { mutableStateOf<String?>(null) }
-    val optionsSheet: @Composable () -> Unit = {
-        viewModel.songs?.find { it.uri.toString() == optionsId }?.let { song ->
-            SongOptionsSheet(
-                song = song,
-                player = player,
-                fromPlaylistId = openPlaylistId.takeIf { selectedTab == 1 && !showQueue },
-                onHide = { viewModel.setHidden(song, true) },
-                onDeleted = viewModel::loadSongs,
-                onDismiss = { optionsId = null }
-            )
-        }
-    }
 
     // From the notification: Back will then lead to All Songs
     LaunchedEffect(openNowPlaying) {
         if (openNowPlaying) {
             selectedTab = 0
             showSettings = false
-            showQueue = false
-            showNowPlaying = true
+            while (pages.isNotEmpty()) closePage()
+            openPage(NOW_PLAYING)
             onNowPlayingOpened()
         }
     }
@@ -143,134 +133,116 @@ fun MainScreen(
         return
     }
 
-    if (showQueue) {
-        QueueScreen(
-            player = player,
-            songs = viewModel.songs.orEmpty(),
-            onMoreClick = { optionsId = it.uri.toString() },
-            onBack = { showQueue = false }
-        )
-        optionsSheet()
-        return
-    }
-
-    // Checked after the queue, so leaving the queue comes back here
-    if (showNowPlaying) {
-        NowPlayingScreen(
-            player = player,
-            onBack = { showNowPlaying = false },
-            onQueueClick = { showQueue = true }
-        )
-        return
-    }
-
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            Column {
-                MusicTopBar(onSettingsClick = { showSettings = true })
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = selectedTab,
-                    edgePadding = 8.dp
-                ) {
-                    tabTitles.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = { Text(title) }
-                        )
-                    }
-                }
-            }
-        },
-        bottomBar = { PlayerBar(
-            player,
-            onClick = { showNowPlaying = true },
-            onQueueClick = { showQueue = true }
-        ) }
-    ) { innerPadding ->
-        // Placeholder tab content
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.Center
-        ) {
-            val list = viewModel.sortedSongs
-            when {
-                selectedTab > 1 -> Text(tabTitles[selectedTab])
-                !hasPermission -> TextButton(onClick = { permissionLauncher.launch(permission) }) {
-                    Text("Allow access to audio files")
-                }
-                list == null -> Text("Scanning...")
-                selectedTab == 1 -> PlaylistsTab(
-                    songs = viewModel.visibleSongs.orEmpty(),
-                    openId = openPlaylistId,
-                    onOpen = { openPlaylistId = it },
-                    onPlay = player::playQueue,
-                    onShuffle = { if (it.isNotEmpty()) player.playQueue(it.shuffled(), 0) },
-                    onMoreClick = { optionsId = it.uri.toString() }
-                )
-                else -> Column(modifier = Modifier.fillMaxSize()) {
-                    val order = viewModel.sortOrder
-                    SongListHeader(
-                        count = list.size,
-                        sortOrder = order,
-                        onSortSelected = {
-                            viewModel.sortOrder = it
-                            listState.requestScrollToItem(0) // back to the top
-                        },
-                        onShuffleClick = {
-                            val shuffled = viewModel.shuffledSongs()
-                            if (shuffled.isNotEmpty()) player.playQueue(shuffled, 0)
-                        }
-                    )
-                    // Pull down at the top of the list to refresh
-                    PullToRefreshBox(
-                        isRefreshing = viewModel.isRefreshing,
-                        onRefresh = viewModel::refresh,
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            // Leaves room so the button never hides the last song
-                            contentPadding = PaddingValues(bottom = 64.dp)
+    stateHolder.SaveableStateProvider(if (page == null) "main" else stateKey(pages.lastIndex)) {
+        when {
+            page == QUEUE -> QueueScreen(
+                player = player,
+                songs = viewModel.songs.orEmpty(),
+                onMoreClick = { optionsId = it.uri.toString() },
+                onBack = { closePage() }
+            )
+            page == NOW_PLAYING -> NowPlayingScreen(
+                player = player,
+                onBack = { closePage() },
+                onQueueClick = { openPage(QUEUE) }
+            )
+            page != null -> ArtistScreen(
+                artistKey = page.removePrefix(ARTIST),
+                viewModel = viewModel,
+                player = player,
+                onBack = { closePage() },
+                onNowPlayingClick = { openPage(NOW_PLAYING) },
+                onQueueClick = { openPage(QUEUE) },
+                onMoreClick = { optionsId = it.uri.toString() }
+            )
+            else -> Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    Column {
+                        MusicTopBar(onSettingsClick = { showSettings = true })
+                        PrimaryScrollableTabRow(
+                            selectedTabIndex = selectedTab,
+                            edgePadding = 8.dp
                         ) {
-                            if (list.isEmpty()) item { Text("No songs found") }
-                            items(list, key = { it.uri.toString() }) { song ->
-                                val byDate = order == SortOrder.NEWEST || order == SortOrder.OLDEST
-                                SongItem(
-                                    song = song,
-                                    onMoreClick = { optionsId = song.uri.toString() },
-                                    modifier = Modifier.clickable {
-                                        player.playQueue(list, list.indexOf(song))
-                                    },
-                                    trailingText = when {
-                                        byDate -> formatDate(song.dateModified)
-                                        order == SortOrder.PLAYS ->
-                                            "${viewModel.playCounts[song.uri.toString()] ?: 0} plays"
-                                        else -> null
-                                    }
+                            tabTitles.forEachIndexed { index, title ->
+                                Tab(
+                                    selected = selectedTab == index,
+                                    onClick = { selectedTab = index },
+                                    text = { Text(title) }
                                 )
                             }
                         }
-                        if (showScrollTop) {
-                            SmallFloatingActionButton(
-                                onClick = { scope.launch { listState.scrollToItem(0) } },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 12.dp)
-                            ) {
-                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Back to top")
-                            }
-                        }
+                    }
+                },
+                bottomBar = {
+                    PlayerBar(
+                        player,
+                        onClick = { openPage(NOW_PLAYING) },
+                        onQueueClick = { openPage(QUEUE) }
+                    )
+                }
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val list = viewModel.sortedSongs
+                    when {
+                        selectedTab > 2 -> Text(tabTitles[selectedTab])
+                        !hasPermission -> TextButton(
+                            onClick = { permissionLauncher.launch(permission) }
+                        ) { Text("Allow access to audio files") }
+                        list == null -> Text("Scanning...")
+                        selectedTab == 1 -> PlaylistsTab(
+                            songs = viewModel.visibleSongs.orEmpty(),
+                            openId = openPlaylistId,
+                            onOpen = { openPlaylistId = it },
+                            onPlay = player::playQueue,
+                            onShuffle = { if (it.isNotEmpty()) player.playQueue(it.shuffled(), 0) },
+                            onMoreClick = { optionsId = it.uri.toString() }
+                        )
+                        selectedTab == 2 -> ArtistsTab(
+                            artists = viewModel.sortedArtists,
+                            sort = viewModel.artistSort,
+                            onSortSelected = { viewModel.artistSort = it },
+                            onOpen = { openPage(ARTIST + it.key) },
+                            listState = artistListState
+                        )
+                        else -> SongList(
+                            songs = list,
+                            sortOrder = viewModel.sortOrder,
+                            onSortSelected = { viewModel.sortOrder = it },
+                            playCounts = viewModel.playCounts,
+                            isRefreshing = viewModel.isRefreshing,
+                            onRefresh = viewModel::refresh,
+                            onPlay = player::playQueue,
+                            onMoreClick = { optionsId = it.uri.toString() },
+                            listState = listState
+                        )
                     }
                 }
             }
         }
     }
-    optionsSheet()
+
+    viewModel.songs?.find { it.uri.toString() == optionsId }?.let { song ->
+        val artistPage = ARTIST + song.artistKey
+        SongOptionsSheet(
+            song = song,
+            player = player,
+            fromPlaylistId = openPlaylistId.takeIf { selectedTab == 1 && page == null },
+            // Greyed out on this artist's own page
+            onGoToArtist = if (page == artistPage) null else {
+                {
+                    optionsId = null
+                    openPage(artistPage)
+                }
+            },
+            onHide = { viewModel.setHidden(song, true) },
+            onDeleted = viewModel::loadSongs,
+            onDismiss = { optionsId = null }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

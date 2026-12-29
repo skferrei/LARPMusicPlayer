@@ -8,3 +8,5 @@ enum class SortOrder(val label: String) {
     OLDEST("Date (oldest first)"),
     PLAYS("Most played")
 }
+
+val DEFAULT_SORT = SortOrder.NEWEST
