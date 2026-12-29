@@ -1,5 +1,6 @@
 package com.example.ssphmusicplayer.ui.main
 
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,7 +11,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.ssphmusicplayer.data.MusicRepository
 import com.example.ssphmusicplayer.model.Song
+import com.example.ssphmusicplayer.model.SortOrder
 import kotlinx.coroutines.launch
+import java.text.Collator
 
 class MainViewModel(private val repository: MusicRepository) : ViewModel() {
     // null while the first load is running
@@ -18,6 +21,37 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
         private set
     var isRefreshing by mutableStateOf(false)
         private set
+
+    var sortOrder by mutableStateOf(SortOrder.NEWEST)
+    var playCounts by mutableStateOf(emptyMap<String, Int>())
+        private set
+
+    // Recomputed only when the songs, the order or the counts change
+    val sortedSongs by derivedStateOf { songs?.sortedWith(comparator(sortOrder)) }
+
+    init {
+        viewModelScope.launch { repository.playCounts.collect { playCounts = it } }
+    }
+
+    private fun comparator(order: SortOrder): Comparator<Song> {
+        val collator = Collator.getInstance() // handles case and accents
+        fun text(field: (Song) -> String) =
+            Comparator<Song> { a, b -> collator.compare(field(a), field(b)) }
+        val title = text { it.title }
+
+        return when (order) {
+            SortOrder.NAME -> title
+            SortOrder.ARTIST -> text { it.artist }.then(text { it.album }).then(title)
+            SortOrder.ALBUM -> text { it.album }.then(title)
+            SortOrder.NEWEST -> compareByDescending<Song> { it.dateModified }.then(title)
+            SortOrder.OLDEST -> compareBy<Song> { it.dateModified }.then(title)
+            SortOrder.PLAYS ->
+                compareByDescending<Song> { playCounts[it.uri.toString()] ?: 0 }.then(title)
+        }
+    }
+
+    // Fisher-Yates shuffle: one pass over the list, very fast
+    fun shuffledSongs(): List<Song> = songs.orEmpty().shuffled()
 
     fun loadSongs() {
         viewModelScope.launch { songs = repository.getSongs() }

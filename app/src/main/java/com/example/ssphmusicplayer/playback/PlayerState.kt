@@ -19,6 +19,16 @@ import com.example.ssphmusicplayer.model.Song
 
 // What the UI knows about the player
 class PlayerState {
+    // Shared by all instances, so it survives screen rotation
+    companion object {
+        private var originalOrder = emptyList<String>()
+        private val isShuffledState = mutableStateOf(false)
+    }
+
+    var isShuffled: Boolean
+        get() = isShuffledState.value
+        private set(value) { isShuffledState.value = value }
+
     var controller: MediaController? = null
     var title by mutableStateOf<String?>(null)
         private set
@@ -30,6 +40,9 @@ class PlayerState {
         private set
 
     fun update(player: Player) {
+        currentIndex = player.currentMediaItemIndex
+        currentId = player.currentMediaItem?.mediaId
+        repeatMode = player.repeatMode
         title = player.mediaMetadata.title?.toString()
         artist = player.mediaMetadata.artist?.toString().orEmpty()
         album = player.mediaMetadata.albumTitle?.toString().orEmpty()
@@ -38,19 +51,131 @@ class PlayerState {
                 player.playbackState != Player.STATE_ENDED
     }
 
-    fun play(song: Song) {
-        val metadata = MediaMetadata.Builder()
-            .setTitle(song.title)
-            .setArtist(song.artist)
-            .setAlbumTitle(song.album)
-            .build()
-        val item = MediaItem.Builder().setUri(song.uri).setMediaMetadata(metadata).build()
+    // The player owns the queue (single source of truth)
+    var queue by mutableStateOf<List<MediaItem>>(emptyList())
+        private set
+    var currentIndex by mutableStateOf(0)
+        private set
+    var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF)
+        private set
+
+    var currentId by mutableStateOf<String?>(null) // the song uri
+        private set
+
+    // Both are in milliseconds
+    fun position(): Long = controller?.currentPosition ?: 0L
+    fun duration(): Long = controller?.duration?.coerceAtLeast(0L) ?: 0L
+
+    fun seekTo(positionMs: Long) {
+        controller?.seekTo(positionMs.coerceIn(0L, duration()))
+    }
+
+    fun skipBy(deltaMs: Long) = seekTo(position() + deltaMs)
+
+    // Restarts the song if it has played for a few seconds
+    fun previous() {
+        controller?.seekToPrevious()
+    }
+
+    fun next() {
+        controller?.seekToNext()
+    }
+
+    fun readQueue(player: Player) {
+        queue = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+    }
+
+    fun playQueue(songs: List<Song>, startIndex: Int) {
+        originalOrder = songs.map { it.uri.toString() }
+        isShuffled = false
         controller?.run {
-            setMediaItem(item)
+            setMediaItems(songs.map { it.toMediaItem() }, startIndex, 0L)
             prepare()
             play()
         }
     }
+
+    fun playAt(index: Int) {
+        controller?.run {
+            seekTo(index, 0L)
+            prepare()
+            play()
+        }
+    }
+
+    fun move(from: Int, to: Int) {
+        controller?.moveMediaItem(from, to)
+    }
+
+    // Applies a whole new order without interrupting the current song
+    fun setOrder(items: List<MediaItem>) {
+        val player = controller ?: return
+        val currentId = player.currentMediaItem?.mediaId
+        val index = items.indexOfFirst { it.mediaId == currentId }
+        if (index < 0) return
+        // Items read back from the session may have lost their uri
+        val ready = items.map { it.buildUpon().setUri(it.mediaId).build() }
+        player.removeMediaItems(player.currentMediaItemIndex + 1, player.mediaItemCount)
+        player.removeMediaItems(0, player.currentMediaItemIndex)
+        player.addMediaItems(0, ready.subList(0, index))
+        player.addMediaItems(ready.subList(index + 1, ready.size))
+    }
+
+    // On: new shuffle with the current song first. Off: back to the initial order
+    fun toggleShuffle() {
+        val current = queue.getOrNull(currentIndex) ?: return
+        val newOrder = if (isShuffled) {
+            val byId = queue.associateBy { it.mediaId }
+            val restored = originalOrder.mapNotNull { byId[it] } // removed songs stay removed
+            val known = originalOrder.toSet()
+            restored + queue.filter { it.mediaId !in known }
+        } else {
+            listOf(current) + (queue - current).shuffled()
+        }
+        setOrder(newOrder)
+        isShuffled = !isShuffled
+    }
+
+    fun remove(ids: Set<String>) {
+        val player = controller ?: return
+        // From the end, one call per block of neighbouring songs
+        var end = queue.size
+        for (i in queue.indices.reversed()) {
+            if (queue[i].mediaId !in ids) {
+                if (i + 1 < end) player.removeMediaItems(i + 1, end)
+                end = i
+            }
+        }
+        if (end > 0) player.removeMediaItems(0, end)
+    }
+
+    fun clear() {
+        controller?.clearMediaItems()
+        originalOrder = emptyList()
+        isShuffled = false
+    }
+
+    // Off -> current song -> whole queue -> off
+    fun cycleRepeatMode() {
+        val player = controller ?: return
+        player.repeatMode = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    private fun Song.toMediaItem() = MediaItem.Builder()
+        .setMediaId(uri.toString()) // also identifies the song in the queue
+        .setUri(uri)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .build()
+        )
+        .build()
 
     fun togglePlayPause() {
         val player = controller ?: return
@@ -81,9 +206,12 @@ fun rememberPlayerState(): PlayerState {
                 val controller = future.get()
                 state.controller = controller
                 state.update(controller)
+                state.readQueue(controller)
                 controller.addListener(object : Player.Listener {
                     override fun onEvents(player: Player, events: Player.Events) {
                         state.update(player)
+                        // Reading thousands of items only when the queue changes
+                        if (events.contains(Player.EVENT_TIMELINE_CHANGED)) state.readQueue(player)
                     }
                 })
             }

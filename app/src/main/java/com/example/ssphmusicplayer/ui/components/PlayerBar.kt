@@ -1,5 +1,6 @@
 package com.example.ssphmusicplayer.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,21 +20,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.example.ssphmusicplayer.playback.PlayerState
 
 @Composable
-fun PlayerBar(player: PlayerState) {
+fun PlayerBar(player: PlayerState, onClick: () -> Unit, onQueueClick: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = player.title != null, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            player.currentId?.let { SongCover(it.toUri()) }
+            Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(player.title ?: "No track", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (player.title != null) {
                     Text(
@@ -50,7 +55,7 @@ fun PlayerBar(player: PlayerState) {
                     contentDescription = if (player.isPlaying) "Pause" else "Play"
                 )
             }
-            IconButton(onClick = { /* TODO: queue */ }) {
+            IconButton(onClick = onQueueClick) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue")
             }
         }
