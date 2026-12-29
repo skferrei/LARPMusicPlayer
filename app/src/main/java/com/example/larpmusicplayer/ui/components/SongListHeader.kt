@@ -31,8 +31,6 @@ fun SongListHeader(
     onSortSelected: (SortOrder) -> Unit,
     onShuffleClick: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -45,19 +43,6 @@ fun SongListHeader(
         IconButton(onClick = onShuffleClick) {
             Icon(Icons.Default.Shuffle, contentDescription = "Random play")
         }
-        Box {
-            TextButton(onClick = { expanded = true }) { Text("Sort: ${sortOrder.label}") }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { order ->
-                    DropdownMenuItem(
-                        text = { Text(order.label) },
-                        onClick = {
-                            expanded = false
-                            onSortSelected(order)
-                        }
-                    )
-                }
-            }
-        }
+        SortButton(options, sortOrder, onSortSelected)
     }
 }

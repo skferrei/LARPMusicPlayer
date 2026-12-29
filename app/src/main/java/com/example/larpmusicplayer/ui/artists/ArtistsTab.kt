@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.example.larpmusicplayer.model.Artist
 import com.example.larpmusicplayer.model.ArtistSort
 import com.example.larpmusicplayer.ui.components.SongCover
+import com.example.larpmusicplayer.ui.components.SortButton
 
 @Composable
 fun ArtistsTab(
@@ -37,8 +38,6 @@ fun ArtistsTab(
     onOpen: (Artist) -> Unit,
     listState: LazyListState
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
@@ -49,18 +48,10 @@ fun ArtistsTab(
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f)
             )
-            Box {
-                TextButton(onClick = { menuOpen = true }) { Text("Sort: ${sort.label}") }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    ArtistSort.entries.forEach {
-                        DropdownMenuItem(text = { Text(it.label) }, onClick = {
-                            menuOpen = false
-                            onSortSelected(it)
-                            listState.requestScrollToItem(0)
-                        })
-                    }
-                }
-            }
+            SortButton(ArtistSort.entries, sort, onSelected = {
+                onSortSelected(it)
+                listState.requestScrollToItem(0)
+            })
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(artists, key = { it.key }) { artist ->

@@ -38,9 +38,12 @@ import com.example.larpmusicplayer.data.FAVORITES_ID
 import com.example.larpmusicplayer.data.Playlist
 import com.example.larpmusicplayer.model.Song
 import com.example.larpmusicplayer.ui.components.SongItem
+import com.example.larpmusicplayer.model.SortOption
+import com.example.larpmusicplayer.ui.components.SortButton
 
-private enum class PlaylistSort(val label: String) {
-    NAME("Name"),
+private enum class PlaylistSort(override val label: String) : SortOption {
+    NAME("Name (A to Z)"),
+    NAME_DESC("Name (Z to A)"),
     COUNT("Number of songs"),
     CREATED("Creation date")
 }
@@ -59,7 +62,6 @@ fun PlaylistsTab(
     fun songsOf(id: Long) = viewModel.songIds(id).mapNotNull { songsById[it] }
 
     var sort by rememberSaveable { mutableStateOf(PlaylistSort.NAME) }
-    var menuOpen by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
@@ -92,10 +94,11 @@ fun PlaylistsTab(
     }
 
     val sorted = viewModel.playlists.sortedWith(
-        // Favorites is always first
+        // Favorites playlist is always first
         compareBy<Playlist> { it.id != FAVORITES_ID }.then(
             when (sort) {
                 PlaylistSort.NAME -> compareBy<Playlist, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+                PlaylistSort.NAME_DESC -> compareByDescending<Playlist, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
                 PlaylistSort.COUNT -> compareByDescending<Playlist> { songsOf(it.id).size }
                 PlaylistSort.CREATED -> compareByDescending<Playlist> { it.createdAt }
             }
@@ -108,17 +111,7 @@ fun PlaylistsTab(
             IconButton(onClick = { creating = true }) {
                 Icon(Icons.Default.Add, contentDescription = "New playlist")
             }
-            Box {
-                TextButton(onClick = { menuOpen = true }) { Text("Sort: ${sort.label}") }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    PlaylistSort.entries.forEach {
-                        DropdownMenuItem(text = { Text(it.label) }, onClick = {
-                            sort = it
-                            menuOpen = false
-                        })
-                    }
-                }
-            }
+            SortButton(PlaylistSort.entries, sort, onSelected = { sort = it })
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(sorted, key = { it.id }) { playlist ->

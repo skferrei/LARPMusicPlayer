@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
@@ -29,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -50,6 +53,7 @@ import com.example.larpmusicplayer.ui.playlists.PlaylistsTab
 import com.example.larpmusicplayer.ui.queue.QueueScreen
 import com.example.larpmusicplayer.ui.settings.SettingsScreen
 import com.example.larpmusicplayer.ui.theme.LARPMusicPlayerTheme
+import kotlinx.coroutines.launch
 
 private val tabTitles = listOf("All Songs", "Playlists", "Artists", "Albums", "Files")
 
@@ -66,7 +70,8 @@ fun MainScreen(
 ) {
     val player = rememberPlayerState()
     val context = LocalContext.current
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState { tabTitles.size }
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val artistListState = rememberLazyListState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -93,7 +98,7 @@ fun MainScreen(
     // From the notification: Back will then lead to All Songs
     LaunchedEffect(openNowPlaying) {
         if (openNowPlaying) {
-            selectedTab = 0
+            pagerState.requestScrollToPage(0)
             showSettings = false
             while (pages.isNotEmpty()) closePage()
             openPage(NOW_PLAYING)
@@ -161,13 +166,15 @@ fun MainScreen(
                     Column {
                         MusicTopBar(onSettingsClick = { showSettings = true })
                         PrimaryScrollableTabRow(
-                            selectedTabIndex = selectedTab,
+                            selectedTabIndex = pagerState.currentPage,
                             edgePadding = 8.dp
                         ) {
                             tabTitles.forEachIndexed { index, title ->
                                 Tab(
-                                    selected = selectedTab == index,
-                                    onClick = { selectedTab = index },
+                                    selected = pagerState.currentPage == index,
+                                    onClick = {
+                                        scope.launch { pagerState.animateScrollToPage(index) }
+                                    },
                                     text = { Text(title) }
                                 )
                             }
@@ -182,43 +189,45 @@ fun MainScreen(
                     )
                 }
             ) { innerPadding ->
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val list = viewModel.sortedSongs
-                    when {
-                        selectedTab > 2 -> Text(tabTitles[selectedTab])
-                        !hasPermission -> TextButton(
-                            onClick = { permissionLauncher.launch(permission) }
-                        ) { Text("Allow access to audio files") }
-                        list == null -> Text("Scanning...")
-                        selectedTab == 1 -> PlaylistsTab(
-                            songs = viewModel.visibleSongs.orEmpty(),
-                            openId = openPlaylistId,
-                            onOpen = { openPlaylistId = it },
-                            onPlay = player::playQueue,
-                            onShuffle = { if (it.isNotEmpty()) player.playQueue(it.shuffled(), 0) },
-                            onMoreClick = { optionsId = it.uri.toString() }
-                        )
-                        selectedTab == 2 -> ArtistsTab(
-                            artists = viewModel.sortedArtists,
-                            sort = viewModel.artistSort,
-                            onSortSelected = { viewModel.artistSort = it },
-                            onOpen = { openPage(ARTIST + it.key) },
-                            listState = artistListState
-                        )
-                        else -> SongList(
-                            songs = list,
-                            sortOrder = viewModel.sortOrder,
-                            onSortSelected = { viewModel.sortOrder = it },
-                            playCounts = viewModel.playCounts,
-                            isRefreshing = viewModel.isRefreshing,
-                            onRefresh = viewModel::refresh,
-                            onPlay = player::playQueue,
-                            onMoreClick = { optionsId = it.uri.toString() },
-                            listState = listState
-                        )
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize().padding(innerPadding)
+                ) { tab ->
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val list = viewModel.sortedSongs
+                        when {
+                            tab > 2 -> Text(tabTitles[tab])
+                            !hasPermission -> TextButton(
+                                onClick = { permissionLauncher.launch(permission) }
+                            ) { Text("Allow access to audio files") }
+                            list == null -> Text("Scanning...")
+                            tab == 1 -> PlaylistsTab(
+                                songs = viewModel.visibleSongs.orEmpty(),
+                                openId = openPlaylistId,
+                                onOpen = { openPlaylistId = it },
+                                onPlay = player::playQueue,
+                                onShuffle = { if (it.isNotEmpty()) player.playQueue(it.shuffled(), 0) },
+                                onMoreClick = { optionsId = it.uri.toString() }
+                            )
+                            tab == 2 -> ArtistsTab(
+                                artists = viewModel.sortedArtists,
+                                sort = viewModel.artistSort,
+                                onSortSelected = { viewModel.artistSort = it },
+                                onOpen = { openPage(ARTIST + it.key) },
+                                listState = artistListState
+                            )
+                            else -> SongList(
+                                songs = list,
+                                sortOrder = viewModel.sortOrder,
+                                onSortSelected = { viewModel.sortOrder = it },
+                                playCounts = viewModel.playCounts,
+                                isRefreshing = viewModel.isRefreshing,
+                                onRefresh = viewModel::refresh,
+                                onPlay = player::playQueue,
+                                onMoreClick = { optionsId = it.uri.toString() },
+                                listState = listState
+                            )
+                        }
                     }
                 }
             }
@@ -230,7 +239,7 @@ fun MainScreen(
         SongOptionsSheet(
             song = song,
             player = player,
-            fromPlaylistId = openPlaylistId.takeIf { selectedTab == 1 && page == null },
+            fromPlaylistId = openPlaylistId.takeIf { pagerState.currentPage == 1 && page == null },
             // Greyed out on this artist's own page
             onGoToArtist = if (page == artistPage) null else {
                 {

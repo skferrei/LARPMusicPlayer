@@ -81,6 +81,7 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
 
         return when (order) {
             SortOrder.NAME -> title
+            SortOrder.NAME_DESC -> title.reversed()
             SortOrder.ARTIST -> text { it.artist }.then(text { it.album }).then(title)
             SortOrder.ALBUM -> text { it.album }.then(title)
             SortOrder.NEWEST -> compareByDescending<Song> { it.dateModified }.then(title)
