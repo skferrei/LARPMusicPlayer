@@ -82,6 +82,8 @@ fun AddToPlaylistDialog(
     )
 
     if (creating) {
-        NameDialog("New playlist", "", { viewModel.create(it, songId) }) { creating = false }
+        NameDialog("New playlist", "", { name ->
+            viewModel.create(name) { id -> checked = checked + id }
+        }) { creating = false }
     }
 }

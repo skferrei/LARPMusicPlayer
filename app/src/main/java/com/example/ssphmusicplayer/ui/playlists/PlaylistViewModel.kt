@@ -31,10 +31,9 @@ class PlaylistViewModel(app: Application) : AndroidViewModel(app) {
     fun songIds(playlistId: Long) =
         entries.filter { it.playlistId == playlistId }.map { it.songId }
 
-    fun create(name: String, songId: String? = null) {
+    fun create(name: String, onCreated: (Long) -> Unit = {}) {
         viewModelScope.launch {
-            val id = dao.insert(Playlist(name = name.trim()))
-            if (songId != null) dao.add(listOf(PlaylistSong(id, songId)))
+            onCreated(dao.insert(Playlist(name = name.trim())))
         }
     }
 
