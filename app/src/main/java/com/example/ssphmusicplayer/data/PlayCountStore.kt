@@ -22,4 +22,8 @@ class PlayCountStore(context: Context) {
         trySend(read())
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+
+    fun reset() {
+        prefs.edit().clear().apply()
+    }
 }

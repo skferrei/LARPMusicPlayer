@@ -76,6 +76,8 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
         }
     }
 
+    fun resetPlayCounts() = repository.resetPlayCounts()
+
     companion object {
         val Factory = viewModelFactory {
             initializer { MainViewModel(MusicRepository(this[APPLICATION_KEY]!!)) }

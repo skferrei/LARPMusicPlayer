@@ -133,6 +133,7 @@ fun MainScreen(
         SettingsScreen(
             hiddenSongs = viewModel.hiddenSongs,
             onUnhide = { viewModel.setHidden(it, false) },
+            onResetPlayCounts = viewModel::resetPlayCounts,
             onBack = { showSettings = false }
         )
         return

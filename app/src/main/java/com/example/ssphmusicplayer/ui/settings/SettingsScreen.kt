@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 fun SettingsScreen(
     hiddenSongs: List<Song>,
     onUnhide: (Song) -> Unit,
+    onResetPlayCounts: () -> Unit,
     onBack: () -> Unit
 ) {
     var showHidden by rememberSaveable { mutableStateOf(false) }
@@ -49,6 +50,8 @@ fun SettingsScreen(
 
     var folders by remember { mutableStateOf(loadFolders()) }
     var showDialog by rememberSaveable { mutableStateOf(false) }
+
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
 
     // System folder picker (internal storage and SD card)
     val folderPicker = rememberLauncherForActivityResult(
@@ -85,7 +88,29 @@ fun SettingsScreen(
                 supportingContent = { Text("${hiddenSongs.size} song(s) hidden") },
                 modifier = Modifier.clickable { showHidden = true }
             )
+            ListItem(
+                headlineContent = { Text("Reset play counts") },
+                supportingContent = { Text("Set every song back to 0 plays") },
+                modifier = Modifier.clickable { confirmReset = true }
+            )
         }
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset all play counts?") },
+            text = { Text("Every song will go back to 0 plays. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onResetPlayCounts()
+                    confirmReset = false
+                }) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showHidden) {

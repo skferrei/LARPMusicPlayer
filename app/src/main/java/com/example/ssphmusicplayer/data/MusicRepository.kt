@@ -14,5 +14,8 @@ class MusicRepository(private val context: Context) {
         get() = prefs.getStringSet("hidden", emptySet()).orEmpty().toSet()
         set(value) = prefs.edit().putStringSet("hidden", value).apply()
 
-    val playCounts = PlayCountStore(context).counts
+    private val playCountStore = PlayCountStore(context)
+    val playCounts = playCountStore.counts
+
+    fun resetPlayCounts() = playCountStore.reset()
 }
