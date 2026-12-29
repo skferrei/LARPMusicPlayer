@@ -1,8 +1,12 @@
 package com.example.larpmusicplayer.ui.playlists
 
+import com.example.larpmusicplayer.model.Sort
+import com.example.larpmusicplayer.model.SortField
+import com.example.larpmusicplayer.model.SortKind
+import com.example.larpmusicplayer.model.reversedIf
+import com.example.larpmusicplayer.ui.components.SortButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,8 +21,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -38,14 +40,14 @@ import com.example.larpmusicplayer.data.FAVORITES_ID
 import com.example.larpmusicplayer.data.Playlist
 import com.example.larpmusicplayer.model.Song
 import com.example.larpmusicplayer.ui.components.SongItem
-import com.example.larpmusicplayer.model.SortOption
-import com.example.larpmusicplayer.ui.components.SortButton
 
-private enum class PlaylistSort(override val label: String) : SortOption {
-    NAME("Name (A to Z)"),
-    NAME_DESC("Name (Z to A)"),
-    COUNT("Number of songs"),
-    CREATED("Creation date")
+private enum class PlaylistField(
+    override val label: String,
+    override val kind: SortKind
+) : SortField {
+    NAME("Playlist name", SortKind.TEXT),
+    SONGS("Number of songs", SortKind.SONGS),
+    CREATED("Creation date", SortKind.DATE)
 }
 
 @Composable
@@ -61,7 +63,7 @@ fun PlaylistsTab(
     val songsById = remember(songs) { songs.associateBy { it.uri.toString() } }
     fun songsOf(id: Long) = viewModel.songIds(id).mapNotNull { songsById[it] }
 
-    var sort by rememberSaveable { mutableStateOf(PlaylistSort.NAME) }
+    var sort by rememberSaveable { mutableStateOf(Sort(PlaylistField.NAME)) }
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
@@ -93,16 +95,17 @@ fun PlaylistsTab(
         return
     }
 
+    val byName = compareBy<Playlist, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+    val main = when (sort.field) {
+        PlaylistField.NAME -> byName
+        PlaylistField.SONGS -> compareByDescending<Playlist> { songsOf(it.id).size }
+        PlaylistField.CREATED -> compareByDescending<Playlist> { it.createdAt }
+    }
     val sorted = viewModel.playlists.sortedWith(
-        // Favorites playlist is always first
-        compareBy<Playlist> { it.id != FAVORITES_ID }.then(
-            when (sort) {
-                PlaylistSort.NAME -> compareBy<Playlist, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
-                PlaylistSort.NAME_DESC -> compareByDescending<Playlist, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
-                PlaylistSort.COUNT -> compareByDescending<Playlist> { songsOf(it.id).size }
-                PlaylistSort.CREATED -> compareByDescending<Playlist> { it.createdAt }
-            }
-        )
+        // Favorites is always first
+        compareBy<Playlist> { it.id != FAVORITES_ID }
+            .then(main.reversedIf(sort.reversed))
+            .then(byName)
     )
 
     Column(Modifier.fillMaxSize()) {
@@ -111,7 +114,7 @@ fun PlaylistsTab(
             IconButton(onClick = { creating = true }) {
                 Icon(Icons.Default.Add, contentDescription = "New playlist")
             }
-            SortButton(PlaylistSort.entries, sort, onSelected = { sort = it })
+            SortButton(PlaylistField.entries, sort, onSelected = { sort = it })
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(sorted, key = { it.id }) { playlist ->

@@ -1,5 +1,12 @@
 package com.example.larpmusicplayer.ui.main
 
+import com.example.larpmusicplayer.model.Artist
+import com.example.larpmusicplayer.model.ArtistField
+import com.example.larpmusicplayer.model.DEFAULT_SORT
+import com.example.larpmusicplayer.model.Sort
+import com.example.larpmusicplayer.model.SongField
+import com.example.larpmusicplayer.model.artistKey
+import com.example.larpmusicplayer.model.reversedIf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,11 +18,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.larpmusicplayer.data.MusicRepository
 import com.example.larpmusicplayer.model.Song
-import com.example.larpmusicplayer.model.SortOrder
-import com.example.larpmusicplayer.model.Artist
-import com.example.larpmusicplayer.model.ArtistSort
-import com.example.larpmusicplayer.model.DEFAULT_SORT
-import com.example.larpmusicplayer.model.artistKey
 import kotlinx.coroutines.launch
 import java.text.Collator
 
@@ -27,6 +29,7 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
         private set
 
     var sortOrder by mutableStateOf(DEFAULT_SORT)
+    var artistSort by mutableStateOf(Sort(ArtistField.NAME))
     var playCounts by mutableStateOf(emptyMap<String, Int>())
         private set
 
@@ -34,8 +37,6 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
 
     val visibleSongs by derivedStateOf { songs?.filter { it.uri.toString() !in hiddenIds } }
     val hiddenSongs by derivedStateOf { songs.orEmpty().filter { it.uri.toString() in hiddenIds } }
-
-    var artistSort by mutableStateOf(ArtistSort.NAME)
 
     val artists by derivedStateOf {
         visibleSongs.orEmpty().groupBy { it.artistKey }.map { (key, songs) ->
@@ -48,17 +49,14 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
     val sortedArtists by derivedStateOf {
         val collator = Collator.getInstance()
         val byName = Comparator<Artist> { a, b -> collator.compare(a.name, b.name) }
-        artists.sortedWith(
-            when (artistSort) {
-                ArtistSort.NAME -> byName
-                ArtistSort.NAME_DESC -> byName.reversed()
-                ArtistSort.COUNT ->
-                    compareByDescending<Artist> { it.songs.size }.then(byName)
-            }
-        )
+        val main = when (artistSort.field) {
+            ArtistField.NAME -> byName
+            ArtistField.SONGS -> compareByDescending<Artist> { it.songs.size }
+        }
+        artists.sortedWith(main.reversedIf(artistSort.reversed).then(byName))
     }
 
-    fun sorted(songs: List<Song>, order: SortOrder) = songs.sortedWith(comparator(order))
+    fun sorted(songs: List<Song>, sort: Sort<SongField>) = songs.sortedWith(comparator(sort))
 
     fun setHidden(song: Song, hidden: Boolean) {
         val id = song.uri.toString()
@@ -73,26 +71,24 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
         viewModelScope.launch { repository.playCounts.collect { playCounts = it } }
     }
 
-    private fun comparator(order: SortOrder): Comparator<Song> {
+    private fun comparator(sort: Sort<SongField>): Comparator<Song> {
         val collator = Collator.getInstance() // handles case and accents
         fun text(field: (Song) -> String) =
             Comparator<Song> { a, b -> collator.compare(field(a), field(b)) }
         val title = text { it.title }
 
-        return when (order) {
-            SortOrder.NAME -> title
-            SortOrder.NAME_DESC -> title.reversed()
-            SortOrder.ARTIST -> text { it.artist }.then(text { it.album }).then(title)
-            SortOrder.ALBUM -> text { it.album }.then(title)
-            SortOrder.NEWEST -> compareByDescending<Song> { it.dateModified }.then(title)
-            SortOrder.OLDEST -> compareBy<Song> { it.dateModified }.then(title)
-            SortOrder.PLAYS ->
-                compareByDescending<Song> { playCounts[it.uri.toString()] ?: 0 }.then(title)
+        val main = when (sort.field) {
+            SongField.NAME -> title
+            SongField.ARTIST -> text { it.artist }
+            SongField.ALBUM -> text { it.album }
+            SongField.DATE -> compareByDescending<Song> { it.dateModified }
+            SongField.PLAYS ->
+                compareByDescending<Song> { playCounts[it.uri.toString()] ?: 0 }
         }
+        // Ties stay in A to Z order, whatever the direction
+        val ties = if (sort.field == SongField.ARTIST) text { it.album }.then(title) else title
+        return main.reversedIf(sort.reversed).then(ties)
     }
-
-    // Fisher-Yates shuffle: one pass over the list, very fast
-    fun shuffledSongs(): List<Song> = visibleSongs.orEmpty().shuffled()
 
     fun loadSongs() {
         viewModelScope.launch { songs = repository.getSongs() }

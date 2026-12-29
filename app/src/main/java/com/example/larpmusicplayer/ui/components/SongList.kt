@@ -27,7 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.larpmusicplayer.model.Song
-import com.example.larpmusicplayer.model.SortOrder
+import com.example.larpmusicplayer.model.SongField
+import com.example.larpmusicplayer.model.Sort
 import kotlinx.coroutines.launch
 
 // Header + song rows + pull to refresh + back to top (All Songs and artist page)
@@ -35,14 +36,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun SongList(
     songs: List<Song>, // already sorted
-    sortOrder: SortOrder,
-    onSortSelected: (SortOrder) -> Unit,
+    sortOrder: Sort<SongField>,
+    onSortSelected: (Sort<SongField>) -> Unit,
     playCounts: Map<String, Int>,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
     onMoreClick: (Song) -> Unit,
-    sortOptions: List<SortOrder> = SortOrder.entries,
+    sortFields: List<SongField> = SongField.entries,
     listState: LazyListState = rememberLazyListState()
 ) {
     val scope = rememberCoroutineScope()
@@ -55,7 +56,7 @@ fun SongList(
         SongListHeader(
             count = songs.size,
             sortOrder = sortOrder,
-            options = sortOptions,
+            fields = sortFields,
             onSortSelected = {
                 onSortSelected(it)
                 listState.requestScrollToItem(0)
@@ -79,9 +80,9 @@ fun SongList(
                         song = song,
                         onMoreClick = { onMoreClick(song) },
                         modifier = Modifier.clickable { onPlay(songs, songs.indexOf(song)) },
-                        trailingText = when (sortOrder) {
-                            SortOrder.NEWEST, SortOrder.OLDEST -> formatDate(song.dateModified)
-                            SortOrder.PLAYS -> "${playCounts[song.uri.toString()] ?: 0} plays"
+                        trailingText = when (sortOrder.field) {
+                            SongField.DATE -> formatDate(song.dateModified)
+                            SongField.PLAYS -> "${playCounts[song.uri.toString()] ?: 0} plays"
                             else -> null
                         }
                     )

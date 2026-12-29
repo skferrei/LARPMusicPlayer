@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.larpmusicplayer.model.DEFAULT_SORT
 import com.example.larpmusicplayer.model.Song
-import com.example.larpmusicplayer.model.SortOrder
+import com.example.larpmusicplayer.model.SongField
 import com.example.larpmusicplayer.playback.PlayerState
 import com.example.larpmusicplayer.ui.components.PlayerBar
 import com.example.larpmusicplayer.ui.components.SongList
@@ -76,7 +76,7 @@ fun ArtistScreen(
                 SongList(
                     songs = songs,
                     sortOrder = order,
-                    sortOptions = SortOrder.entries - SortOrder.ARTIST,
+                    sortFields = SongField.entries - SongField.ARTIST,
                     onSortSelected = { order = it },
                     playCounts = counts,
                     isRefreshing = viewModel.isRefreshing,
