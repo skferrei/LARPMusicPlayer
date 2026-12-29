@@ -41,7 +41,12 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
-fun QueueScreen(player: PlayerState, songs: List<Song>, onBack: () -> Unit) {
+fun QueueScreen(
+    player: PlayerState,
+    songs: List<Song>,
+    onMoreClick: (Song) -> Unit,
+    onBack: () -> Unit
+) {
     val songsById = remember(songs) { songs.associateBy { it.uri.toString() } }
     // Local copy, reordered live while dragging
     val rows = remember { player.queue.toMutableStateList() }
@@ -154,7 +159,7 @@ fun QueueScreen(player: PlayerState, songs: List<Song>, onBack: () -> Unit) {
                                 Checkbox(checked = id in selected, onCheckedChange = { toggle() })
                             }
                             if (song != null) {
-                                SongItem(song = song, onMoreClick = { /* TODO: song options */ })
+                                SongItem(song = song, onMoreClick = { onMoreClick(song) })
                             } else {
                                 // The song is not in the loaded list: show its title only
                                 Text(

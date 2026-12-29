@@ -7,5 +7,12 @@ import com.example.ssphmusicplayer.model.Song
 class MusicRepository(private val context: Context) {
     suspend fun getSongs(): List<Song> = scanSongs(context)
 
+    private val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
+
+    // Uris of the hidden songs
+    var hiddenIds: Set<String>
+        get() = prefs.getStringSet("hidden", emptySet()).orEmpty().toSet()
+        set(value) = prefs.edit().putStringSet("hidden", value).apply()
+
     val playCounts = PlayCountStore(context).counts
 }

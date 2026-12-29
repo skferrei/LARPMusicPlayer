@@ -107,6 +107,34 @@ class PlayerState(private val store: QueueStore) {
         }
     }
 
+    // Moves the song right after the current one, adding it if needed
+    fun playNext(song: Song) {
+        val player = controller ?: return
+        if (queue.isEmpty()) return startQueueWith(song)
+        val from = queue.indexOfFirst { it.mediaId == song.uri.toString() }
+        val current = player.currentMediaItemIndex
+        when {
+            from < 0 -> player.addMediaItem(current + 1, song.toMediaItem())
+            from < current -> player.moveMediaItem(from, current)
+            from > current -> player.moveMediaItem(from, current + 1)
+        }
+    }
+
+    // Moves the song to the end of the queue, adding it if needed
+    fun addToQueue(song: Song) {
+        val player = controller ?: return
+        if (queue.isEmpty()) return startQueueWith(song)
+        val from = queue.indexOfFirst { it.mediaId == song.uri.toString() }
+        if (from < 0) player.addMediaItem(song.toMediaItem())
+        else player.moveMediaItem(from, player.mediaItemCount - 1)
+    }
+
+    // Empty queue: the song is loaded but stays paused
+    private fun startQueueWith(song: Song) {
+        controller?.setMediaItem(song.toMediaItem())
+        controller?.prepare()
+    }
+
     fun move(from: Int, to: Int) {
         controller?.moveMediaItem(from, to)
     }

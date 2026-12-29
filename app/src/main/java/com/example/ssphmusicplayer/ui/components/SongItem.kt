@@ -1,5 +1,6 @@
 package com.example.ssphmusicplayer.ui.components
 
+import androidx.compose.ui.unit.Dp
 import android.content.Context
 import android.net.Uri
 import android.util.LruCache
@@ -91,14 +92,14 @@ fun SongItem(
 
 // Small cover, shared by song rows and the bottom bar
 @Composable
-fun SongCover(uri: Uri) {
+fun SongCover(uri: Uri, size: Dp = 48.dp) {
     val context = LocalContext.current
     // The cover is loaded only when it is displayed
     val cover by produceState<ImageBitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) { loadCover(context, uri) }
     }
 
-    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         val image = cover
         if (image != null) {
             Image(

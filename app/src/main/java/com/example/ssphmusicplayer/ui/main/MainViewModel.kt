@@ -26,8 +26,19 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
     var playCounts by mutableStateOf(emptyMap<String, Int>())
         private set
 
+    private var hiddenIds by mutableStateOf(repository.hiddenIds)
+
+    val visibleSongs by derivedStateOf { songs?.filter { it.uri.toString() !in hiddenIds } }
+    val hiddenSongs by derivedStateOf { songs.orEmpty().filter { it.uri.toString() in hiddenIds } }
+
+    fun setHidden(song: Song, hidden: Boolean) {
+        val id = song.uri.toString()
+        hiddenIds = if (hidden) hiddenIds + id else hiddenIds - id
+        repository.hiddenIds = hiddenIds
+    }
+
     // Recomputed only when the songs, the order or the counts change
-    val sortedSongs by derivedStateOf { songs?.sortedWith(comparator(sortOrder)) }
+    val sortedSongs by derivedStateOf { visibleSongs?.sortedWith(comparator(sortOrder)) }
 
     init {
         viewModelScope.launch { repository.playCounts.collect { playCounts = it } }
@@ -51,7 +62,7 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
     }
 
     // Fisher-Yates shuffle: one pass over the list, very fast
-    fun shuffledSongs(): List<Song> = songs.orEmpty().shuffled()
+    fun shuffledSongs(): List<Song> = visibleSongs.orEmpty().shuffled()
 
     fun loadSongs() {
         viewModelScope.launch { songs = repository.getSongs() }

@@ -1,5 +1,6 @@
 package com.example.ssphmusicplayer.ui.settings
 
+import com.example.ssphmusicplayer.model.Song
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -34,7 +35,12 @@ import androidx.compose.ui.platform.LocalContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(
+    hiddenSongs: List<Song>,
+    onUnhide: (Song) -> Unit,
+    onBack: () -> Unit
+) {
+    var showHidden by rememberSaveable { mutableStateOf(false) }
     val resolver = LocalContext.current.contentResolver
 
     // Android stores the granted folders for us, even after a restart
@@ -74,7 +80,33 @@ fun SettingsScreen(onBack: () -> Unit) {
                 supportingContent = { Text("${folders.size} folder(s) selected") },
                 modifier = Modifier.clickable { showDialog = true }
             )
+            ListItem(
+                headlineContent = { Text("Hidden songs") },
+                supportingContent = { Text("${hiddenSongs.size} song(s) hidden") },
+                modifier = Modifier.clickable { showHidden = true }
+            )
         }
+    }
+
+    if (showHidden) {
+        AlertDialog(
+            onDismissRequest = { showHidden = false },
+            title = { Text("Hidden songs") },
+            text = {
+                LazyColumn {
+                    items(hiddenSongs) { song ->
+                        ListItem(
+                            headlineContent = { Text(song.title) },
+                            supportingContent = { Text(song.artist) },
+                            trailingContent = {
+                                TextButton(onClick = { onUnhide(song) }) { Text("Unhide") }
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHidden = false }) { Text("Close") } }
+        )
     }
 
     if (showDialog) {

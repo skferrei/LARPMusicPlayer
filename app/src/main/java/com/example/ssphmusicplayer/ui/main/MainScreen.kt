@@ -1,5 +1,6 @@
 package com.example.ssphmusicplayer.ui.main
 
+import com.example.ssphmusicplayer.ui.components.SongOptionsSheet
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -81,6 +82,20 @@ fun MainScreen(
     var showQueue by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
+    // Song whose options sheet is open
+    var optionsId by rememberSaveable { mutableStateOf<String?>(null) }
+    val optionsSheet: @Composable () -> Unit = {
+        viewModel.songs?.find { it.uri.toString() == optionsId }?.let { song ->
+            SongOptionsSheet(
+                song = song,
+                player = player,
+                onHide = { viewModel.setHidden(song, true) },
+                onDeleted = viewModel::loadSongs,
+                onDismiss = { optionsId = null }
+            )
+        }
+    }
+
     // From the notification: Back will then lead to All Songs
     LaunchedEffect(openNowPlaying) {
         if (openNowPlaying) {
@@ -115,12 +130,22 @@ fun MainScreen(
     }
 
     if (showSettings) {
-        SettingsScreen(onBack = { showSettings = false })
+        SettingsScreen(
+            hiddenSongs = viewModel.hiddenSongs,
+            onUnhide = { viewModel.setHidden(it, false) },
+            onBack = { showSettings = false }
+        )
         return
     }
 
     if (showQueue) {
-        QueueScreen(player, viewModel.songs.orEmpty(), onBack = { showQueue = false })
+        QueueScreen(
+            player = player,
+            songs = viewModel.songs.orEmpty(),
+            onMoreClick = { optionsId = it.uri.toString() },
+            onBack = { showQueue = false }
+        )
+        optionsSheet()
         return
     }
 
@@ -204,7 +229,7 @@ fun MainScreen(
                                 val byDate = order == SortOrder.NEWEST || order == SortOrder.OLDEST
                                 SongItem(
                                     song = song,
-                                    onMoreClick = { /* TODO: song options */ },
+                                    onMoreClick = { optionsId = song.uri.toString() },
                                     modifier = Modifier.clickable {
                                         player.playQueue(list, list.indexOf(song))
                                     },
@@ -233,6 +258,7 @@ fun MainScreen(
             }
         }
     }
+    optionsSheet()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

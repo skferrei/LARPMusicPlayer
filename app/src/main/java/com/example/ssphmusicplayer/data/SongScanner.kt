@@ -1,11 +1,11 @@
 package com.example.ssphmusicplayer.data
 
+import com.example.ssphmusicplayer.model.Song
 import android.content.ContentUris
 import android.content.Context
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.MediaStore.Audio.Media
-import com.example.ssphmusicplayer.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,7 +18,7 @@ suspend fun scanSongs(context: Context): List<Song> = withContext(Dispatchers.IO
 
     val columns = arrayOf(
         Media._ID, Media.TITLE, Media.ARTIST, Media.ALBUM, Media.DATE_MODIFIED,
-        Media.VOLUME_NAME, Media.RELATIVE_PATH
+        Media.VOLUME_NAME, Media.RELATIVE_PATH, Media.DURATION, Media.SIZE
     )
     val songs = mutableListOf<Song>()
     context.contentResolver.query(Media.EXTERNAL_CONTENT_URI, columns, null, null, null)
@@ -37,7 +37,9 @@ suspend fun scanSongs(context: Context): List<Song> = withContext(Dispatchers.IO
                     title = cursor.getString(1).orEmpty(),
                     artist = cursor.getString(2).orUnknown("Unknown artist"),
                     album = cursor.getString(3).orUnknown("Unknown album"),
-                    dateModified = cursor.getLong(4) // in seconds
+                    dateModified = cursor.getLong(4), // in seconds
+                    durationMs = cursor.getLong(7),
+                    sizeBytes = cursor.getLong(8)
                 )
             }
         }
