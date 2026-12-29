@@ -54,6 +54,7 @@ import com.example.larpmusicplayer.ui.groups.GroupsTab
 import com.example.larpmusicplayer.ui.nowplaying.NowPlayingScreen
 import com.example.larpmusicplayer.ui.playlists.PlaylistsTab
 import com.example.larpmusicplayer.ui.queue.QueueScreen
+import com.example.larpmusicplayer.ui.search.SearchScreen
 import com.example.larpmusicplayer.ui.settings.SettingsScreen
 import com.example.larpmusicplayer.ui.theme.LARPMusicPlayerTheme
 import kotlinx.coroutines.launch
@@ -62,6 +63,7 @@ private val tabTitles = listOf("All Songs", "Playlists", "Artists", "Albums", "F
 
 private const val QUEUE = "queue"
 private const val NOW_PLAYING = "nowPlaying"
+private const val SEARCH = "search"
 private const val ARTIST = "artist:" // followed by the artist key
 private const val ALBUM = "album:" // followed by the album key
 
@@ -167,6 +169,14 @@ fun MainScreen(
                     onAlbumClick = albumKey?.let { { openPage(ALBUM + it) } }
                 )
             }
+            page == SEARCH -> SearchScreen(
+                viewModel = viewModel,
+                player = player,
+                onBack = { closePage() },
+                onNowPlayingClick = { openPage(NOW_PLAYING) },
+                onQueueClick = { openPage(QUEUE) },
+                onMoreClick = { optionsId = it.uri.toString() }
+            )
             page != null -> {
                 val isAlbum = page.startsWith(ALBUM)
                 GroupScreen(
@@ -188,7 +198,10 @@ fun MainScreen(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
                     Column {
-                        MusicTopBar(onSettingsClick = { showSettings = true })
+                        MusicTopBar(
+                            onSettingsClick = { showSettings = true },
+                            onSearchClick = { openPage(SEARCH) }
+                        )
                         PrimaryScrollableTabRow(
                             selectedTabIndex = pagerState.currentPage,
                             edgePadding = 8.dp
@@ -310,7 +323,7 @@ fun MainScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicTopBar(onSettingsClick: () -> Unit) {
+fun MusicTopBar(onSettingsClick: () -> Unit, onSearchClick: () -> Unit) {
     TopAppBar(
         title = { Text("LARP Music Player", maxLines = 1) },
         actions = {
@@ -320,7 +333,7 @@ fun MusicTopBar(onSettingsClick: () -> Unit) {
             IconButton(onClick = { /* TODO: themes */ }) {
                 Icon(Icons.Default.Palette, contentDescription = "Themes")
             }
-            IconButton(onClick = { /* TODO: search */ }) {
+            IconButton(onClick = onSearchClick) {
                 Icon(Icons.Default.Search, contentDescription = "Search")
             }
         }

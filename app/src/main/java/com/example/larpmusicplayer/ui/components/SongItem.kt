@@ -25,10 +25,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,15 +46,36 @@ import java.util.Locale
 fun formatDate(seconds: Long): String =
     SimpleDateFormat("MM-yyyy", Locale.US).format(Date(seconds * 1000))
 
+// Translucent light blue, readable on light and dark themes
+private val highlightColor = Color(0x6664B5F6)
+
+private fun highlighted(text: String, vararg ranges: IntRange?): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        ranges.filterNotNull().forEach {
+            addStyle(SpanStyle(background = highlightColor), it.first, it.last + 1)
+        }
+    }
+
 // Reusable row for every song list (all songs, artist, album, playlist)
 @Composable
 fun SongItem(
     song: Song,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
-    trailingText: String? = null // shown next to the more button
+    trailingText: String? = null, // shown next to the more button
+    // Parts to highlight (search results)
+    titleMatch: IntRange? = null,
+    artistMatch: IntRange? = null,
+    albumMatch: IntRange? = null
 ) {
-    val details = "${song.artist} • ${song.album}"
+    val separator = " • "
+    val albumStart = song.artist.length + separator.length
+    val details = highlighted(
+        song.artist + separator + song.album,
+        artistMatch,
+        albumMatch?.let { it.first + albumStart..it.last + albumStart }
+    )
 
     Row(
         modifier = modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
@@ -59,7 +84,7 @@ fun SongItem(
         SongCover(song.uri)
         Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
             Text(
-                text = song.title,
+                text = highlighted(song.title, titleMatch),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
