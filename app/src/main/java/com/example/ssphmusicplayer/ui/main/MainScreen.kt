@@ -233,7 +233,6 @@ fun MainScreen(
                                     modifier = Modifier.clickable {
                                         player.playQueue(list, list.indexOf(song))
                                     },
-                                    showDate = !byDate,
                                     trailingText = when {
                                         byDate -> formatDate(song.dateModified)
                                         order == SortOrder.PLAYS ->

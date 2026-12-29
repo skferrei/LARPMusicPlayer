@@ -48,14 +48,9 @@ fun SongItem(
     song: Song,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showDate: Boolean = true,
     trailingText: String? = null // shown next to the more button
 ) {
-    val details = listOfNotNull(
-        song.artist,
-        song.album,
-        if (showDate) formatDate(song.dateModified) else null
-    ).joinToString(" • ")
+    val details = "${song.artist} • ${song.album}"
 
     Row(
         modifier = modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
