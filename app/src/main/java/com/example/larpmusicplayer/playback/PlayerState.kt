@@ -185,6 +185,11 @@ class PlayerState(private val store: QueueStore) {
             listOf(current) + (queue - current).shuffled()
         }
         setOrder(newOrder)
+        // Read now, so the new order and the shuffle state reach the UI together
+        controller?.let {
+            update(it)
+            readQueue(it)
+        }
         isShuffled = !isShuffled
     }
 
