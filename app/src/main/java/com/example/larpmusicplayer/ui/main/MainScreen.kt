@@ -28,7 +28,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,13 +40,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.larpmusicplayer.model.SongField
+import com.example.larpmusicplayer.model.albumKey
 import com.example.larpmusicplayer.model.artistKey
 import com.example.larpmusicplayer.playback.rememberPlayerState
-import com.example.larpmusicplayer.ui.artists.ArtistScreen
-import com.example.larpmusicplayer.ui.artists.ArtistsTab
 import com.example.larpmusicplayer.ui.components.PlayerBar
 import com.example.larpmusicplayer.ui.components.SongList
 import com.example.larpmusicplayer.ui.components.SongOptionsSheet
+import com.example.larpmusicplayer.ui.groups.GroupScreen
+import com.example.larpmusicplayer.ui.groups.GroupsTab
 import com.example.larpmusicplayer.ui.nowplaying.NowPlayingScreen
 import com.example.larpmusicplayer.ui.playlists.PlaylistsTab
 import com.example.larpmusicplayer.ui.queue.QueueScreen
@@ -60,6 +61,7 @@ private val tabTitles = listOf("All Songs", "Playlists", "Artists", "Albums", "F
 private const val QUEUE = "queue"
 private const val NOW_PLAYING = "nowPlaying"
 private const val ARTIST = "artist:" // followed by the artist key
+private const val ALBUM = "album:" // followed by the album key
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +76,7 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val artistListState = rememberLazyListState()
+    val albumListState = rememberLazyListState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -151,15 +154,23 @@ fun MainScreen(
                 onBack = { closePage() },
                 onQueueClick = { openPage(QUEUE) }
             )
-            page != null -> ArtistScreen(
-                artistKey = page.removePrefix(ARTIST),
-                viewModel = viewModel,
-                player = player,
-                onBack = { closePage() },
-                onNowPlayingClick = { openPage(NOW_PLAYING) },
-                onQueueClick = { openPage(QUEUE) },
-                onMoreClick = { optionsId = it.uri.toString() }
-            )
+            page != null -> {
+                val isAlbum = page.startsWith(ALBUM)
+                GroupScreen(
+                    group = if (isAlbum) {
+                        viewModel.albums.find { it.key == page.removePrefix(ALBUM) }
+                    } else {
+                        viewModel.artists.find { it.key == page.removePrefix(ARTIST) }
+                    },
+                    hiddenField = if (isAlbum) SongField.ALBUM else SongField.ARTIST,
+                    viewModel = viewModel,
+                    player = player,
+                    onBack = { closePage() },
+                    onNowPlayingClick = { openPage(NOW_PLAYING) },
+                    onQueueClick = { openPage(QUEUE) },
+                    onMoreClick = { optionsId = it.uri.toString() }
+                )
+            }
             else -> Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
@@ -196,7 +207,7 @@ fun MainScreen(
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         val list = viewModel.sortedSongs
                         when {
-                            tab > 2 -> Text(tabTitles[tab])
+                            tab > 3 -> Text(tabTitles[tab])
                             !hasPermission -> TextButton(
                                 onClick = { permissionLauncher.launch(permission) }
                             ) { Text("Allow access to audio files") }
@@ -209,12 +220,21 @@ fun MainScreen(
                                 onShuffle = { if (it.isNotEmpty()) player.playQueue(it.shuffled(), 0) },
                                 onMoreClick = { optionsId = it.uri.toString() }
                             )
-                            tab == 2 -> ArtistsTab(
-                                artists = viewModel.sortedArtists,
+                            tab == 2 -> GroupsTab(
+                                groups = viewModel.sortedArtists,
+                                noun = "artist",
                                 sort = viewModel.artistSort,
                                 onSortSelected = { viewModel.artistSort = it },
                                 onOpen = { openPage(ARTIST + it.key) },
                                 listState = artistListState
+                            )
+                            tab == 3 -> GroupsTab(
+                                groups = viewModel.sortedAlbums,
+                                noun = "album",
+                                sort = viewModel.albumSort,
+                                onSortSelected = { viewModel.albumSort = it },
+                                onOpen = { openPage(ALBUM + it.key) },
+                                listState = albumListState
                             )
                             else -> SongList(
                                 songs = list,
@@ -236,17 +256,20 @@ fun MainScreen(
 
     viewModel.songs?.find { it.uri.toString() == optionsId }?.let { song ->
         val artistPage = ARTIST + song.artistKey
+        val albumPage = ALBUM + song.albumKey
+        fun goTo(target: String): (() -> Unit)? = if (page == target) null else {
+            {
+                optionsId = null
+                openPage(target)
+            }
+        }
         SongOptionsSheet(
             song = song,
             player = player,
             fromPlaylistId = openPlaylistId.takeIf { pagerState.currentPage == 1 && page == null },
-            // Greyed out on this artist's own page
-            onGoToArtist = if (page == artistPage) null else {
-                {
-                    optionsId = null
-                    openPage(artistPage)
-                }
-            },
+            // Greyed out on the page it would open
+            onGoToArtist = goTo(artistPage),
+            onGoToAlbum = goTo(albumPage),
             onHide = { viewModel.setHidden(song, true) },
             onDeleted = viewModel::loadSongs,
             onDismiss = { optionsId = null }

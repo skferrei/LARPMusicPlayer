@@ -9,5 +9,6 @@ data class Song(
     val album: String,
     val dateModified: Long, // seconds since 1970
     val durationMs: Long,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val albumArtist: String = "" // empty when the tag is missing
 )

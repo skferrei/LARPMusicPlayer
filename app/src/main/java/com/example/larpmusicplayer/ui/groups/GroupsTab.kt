@@ -1,4 +1,4 @@
-package com.example.larpmusicplayer.ui.artists
+package com.example.larpmusicplayer.ui.groups
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -17,18 +17,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.larpmusicplayer.model.Artist
-import com.example.larpmusicplayer.model.ArtistField
+import com.example.larpmusicplayer.model.SongGroup
+import com.example.larpmusicplayer.model.GroupField
 import com.example.larpmusicplayer.model.Sort
 import com.example.larpmusicplayer.ui.components.SortButton
 import com.example.larpmusicplayer.ui.components.SongCover
 
 @Composable
-fun ArtistsTab(
-    artists: List<Artist>, // already sorted
-    sort: Sort<ArtistField>,
-    onSortSelected: (Sort<ArtistField>) -> Unit,
-    onOpen: (Artist) -> Unit,
+fun GroupsTab(
+    groups: List<SongGroup>, // already sorted
+    noun: String, // "artist" or "album"
+    sort: Sort<GroupField>,
+    onSortSelected: (Sort<GroupField>) -> Unit,
+    onOpen: (SongGroup) -> Unit,
     listState: LazyListState
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -37,25 +38,25 @@ fun ArtistsTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (artists.size == 1) "1 artist" else "${artists.size} artists",
+                text = if (groups.size == 1) "1 $noun" else "${groups.size} ${noun}s",
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f)
             )
-            SortButton(ArtistField.entries, sort, onSelected = {
+            SortButton(GroupField.entries, sort, onSelected = {
                 onSortSelected(it)
                 listState.requestScrollToItem(0)
             })
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            items(artists, key = { it.key }) { artist ->
-                val count = artist.songs.size
+            items(groups, key = { it.key }) { group ->
+                val count = group.songs.size
                 ListItem(
-                    leadingContent = { SongCover(artist.coverUri) },
+                    leadingContent = { SongCover(group.coverUri) },
                     headlineContent = {
-                        Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(group.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     supportingContent = { Text(if (count == 1) "1 song" else "$count songs") },
-                    modifier = Modifier.clickable { onOpen(artist) }
+                    modifier = Modifier.clickable { onOpen(group) }
                 )
             }
         }

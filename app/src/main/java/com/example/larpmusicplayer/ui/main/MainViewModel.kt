@@ -1,7 +1,9 @@
 package com.example.larpmusicplayer.ui.main
 
-import com.example.larpmusicplayer.model.Artist
-import com.example.larpmusicplayer.model.ArtistField
+import com.example.larpmusicplayer.model.SongGroup
+import com.example.larpmusicplayer.model.albumKey
+import com.example.larpmusicplayer.model.toGroups
+import com.example.larpmusicplayer.model.GroupField
 import com.example.larpmusicplayer.model.DEFAULT_SORT
 import com.example.larpmusicplayer.model.Sort
 import com.example.larpmusicplayer.model.SongField
@@ -29,7 +31,8 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
         private set
 
     var sortOrder by mutableStateOf(DEFAULT_SORT)
-    var artistSort by mutableStateOf(Sort(ArtistField.NAME))
+    var artistSort by mutableStateOf(Sort(GroupField.NAME))
+    var albumSort by mutableStateOf(Sort(GroupField.NAME))
     var playCounts by mutableStateOf(emptyMap<String, Int>())
         private set
 
@@ -39,21 +42,22 @@ class MainViewModel(private val repository: MusicRepository) : ViewModel() {
     val hiddenSongs by derivedStateOf { songs.orEmpty().filter { it.uri.toString() in hiddenIds } }
 
     val artists by derivedStateOf {
-        visibleSongs.orEmpty().groupBy { it.artistKey }.map { (key, songs) ->
-            val newest = songs.maxBy { it.dateModified }
-            // Change the last argument later to use the latest album cover
-            Artist(key, newest.artist.trim(), songs, newest.uri)
-        }
+        visibleSongs.orEmpty().toGroups({ it.artistKey }, { it.artist })
     }
+    val albums by derivedStateOf {
+        visibleSongs.orEmpty().toGroups({ it.albumKey }, { it.album })
+    }
+    val sortedArtists by derivedStateOf { sortGroups(artists, artistSort) }
+    val sortedAlbums by derivedStateOf { sortGroups(albums, albumSort) }
 
-    val sortedArtists by derivedStateOf {
+    private fun sortGroups(groups: List<SongGroup>, sort: Sort<GroupField>): List<SongGroup> {
         val collator = Collator.getInstance()
-        val byName = Comparator<Artist> { a, b -> collator.compare(a.name, b.name) }
-        val main = when (artistSort.field) {
-            ArtistField.NAME -> byName
-            ArtistField.SONGS -> compareByDescending<Artist> { it.songs.size }
+        val byName = Comparator<SongGroup> { a, b -> collator.compare(a.name, b.name) }
+        val main = when (sort.field) {
+            GroupField.NAME -> byName
+            GroupField.SONGS -> compareByDescending<SongGroup> { it.songs.size }
         }
-        artists.sortedWith(main.reversedIf(artistSort.reversed).then(byName))
+        return groups.sortedWith(main.reversedIf(sort.reversed).then(byName))
     }
 
     fun sorted(songs: List<Song>, sort: Sort<SongField>) = songs.sortedWith(comparator(sort))

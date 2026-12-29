@@ -23,8 +23,9 @@ enum class SongField(override val label: String, override val kind: SortKind) : 
     PLAYS("Number of plays", SortKind.PLAYS)
 }
 
-enum class ArtistField(override val label: String, override val kind: SortKind) : SortField {
-    NAME("Artist name", SortKind.TEXT),
+// Artists and albums lists
+enum class GroupField(override val label: String, override val kind: SortKind) : SortField {
+    NAME("Name", SortKind.TEXT),
     SONGS("Number of songs", SortKind.SONGS)
 }
 

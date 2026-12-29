@@ -1,4 +1,4 @@
-package com.example.larpmusicplayer.ui.artists
+package com.example.larpmusicplayer.ui.groups
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.example.larpmusicplayer.model.DEFAULT_SORT
 import com.example.larpmusicplayer.model.Song
 import com.example.larpmusicplayer.model.SongField
+import com.example.larpmusicplayer.model.SongGroup
 import com.example.larpmusicplayer.playback.PlayerState
 import com.example.larpmusicplayer.ui.components.PlayerBar
 import com.example.larpmusicplayer.ui.components.SongList
@@ -31,8 +32,9 @@ import com.example.larpmusicplayer.ui.main.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArtistScreen(
-    artistKey: String,
+fun GroupScreen(
+    group: SongGroup?, // null if it has no visible songs
+    hiddenField: SongField, // sort that makes no sense on this page
     viewModel: MainViewModel,
     player: PlayerState,
     onBack: () -> Unit,
@@ -40,21 +42,20 @@ fun ArtistScreen(
     onQueueClick: () -> Unit,
     onMoreClick: (Song) -> Unit
 ) {
-    // Starts at the default each time an artist is opened
+    // Starts at the default each time a page is opened
     var order by rememberSaveable { mutableStateOf(DEFAULT_SORT) }
-    val artist = viewModel.artists.find { it.key == artistKey }
 
     BackHandler(onBack = onBack)
 
     // Leaves the page when the last song was hidden or deleted
-    val gone = viewModel.songs != null && artist == null
+    val gone = viewModel.songs != null && group == null
     LaunchedEffect(gone) { if (gone) onBack() }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(artist?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(group?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -66,17 +67,17 @@ fun ArtistScreen(
         bottomBar = { PlayerBar(player, onNowPlayingClick, onQueueClick) }
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().padding(innerPadding)) {
-            if (artist == null) {
+            if (group == null) {
                 Text("Scanning...")
             } else {
                 val counts = viewModel.playCounts
-                val songs = remember(artist, order, counts) {
-                    viewModel.sorted(artist.songs, order)
+                val songs = remember(group, order, counts) {
+                    viewModel.sorted(group.songs, order)
                 }
                 SongList(
                     songs = songs,
                     sortOrder = order,
-                    sortFields = SongField.entries - SongField.ARTIST,
+                    sortFields = SongField.entries - hiddenField,
                     onSortSelected = { order = it },
                     playCounts = counts,
                     isRefreshing = viewModel.isRefreshing,

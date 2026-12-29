@@ -18,7 +18,8 @@ suspend fun scanSongs(context: Context): List<Song> = withContext(Dispatchers.IO
 
     val columns = arrayOf(
         Media._ID, Media.TITLE, Media.ARTIST, Media.ALBUM, Media.DATE_MODIFIED,
-        Media.VOLUME_NAME, Media.RELATIVE_PATH, Media.DURATION, Media.SIZE
+        Media.VOLUME_NAME, Media.RELATIVE_PATH, Media.DURATION, Media.SIZE,
+        Media.ALBUM_ARTIST
     )
     val songs = mutableListOf<Song>()
     context.contentResolver.query(Media.EXTERNAL_CONTENT_URI, columns, null, null, null)
@@ -39,7 +40,8 @@ suspend fun scanSongs(context: Context): List<Song> = withContext(Dispatchers.IO
                     album = cursor.getString(3).orUnknown("Unknown album"),
                     dateModified = cursor.getLong(4), // in seconds
                     durationMs = cursor.getLong(7),
-                    sizeBytes = cursor.getLong(8)
+                    sizeBytes = cursor.getLong(8),
+                    albumArtist = cursor.getString(9).orUnknown("")
                 )
             }
         }
