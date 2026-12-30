@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.larpmusicplayer.model.Song
 import com.example.larpmusicplayer.model.SongField
 import com.example.larpmusicplayer.model.Sort
+import com.example.larpmusicplayer.model.SortKind
 import kotlinx.coroutines.launch
 
 // Header + song rows + pull to refresh + back to top (All Songs and artist page)
@@ -87,6 +88,19 @@ fun SongList(
                         }
                     )
                 }
+            }
+            // Only when sorted by name, artist or album
+            if (sortOrder.field.kind == SortKind.TEXT) {
+                val names = remember(songs, sortOrder.field) {
+                    songs.map {
+                        when (sortOrder.field) {
+                            SongField.ARTIST -> it.artist
+                            SongField.ALBUM -> it.album
+                            else -> it.title
+                        }
+                    }
+                }
+                AlphabetIndex(names, sortOrder.reversed, listState, endPadding = 40.dp)
             }
             if (showScrollTop) {
                 SmallFloatingActionButton(

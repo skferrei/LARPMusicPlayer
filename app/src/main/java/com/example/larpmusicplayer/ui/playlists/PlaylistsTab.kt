@@ -2,6 +2,9 @@ package com.example.larpmusicplayer.ui.playlists
 
 import com.example.larpmusicplayer.model.reversedIf
 import com.example.larpmusicplayer.ui.components.SortButton
+import com.example.larpmusicplayer.ui.components.AlphabetIndex
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -96,6 +99,8 @@ fun PlaylistsTab(
             .then(byName)
     )
 
+    val listState = rememberLazyListState()
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${sorted.size} playlist(s)", Modifier.weight(1f))
@@ -104,23 +109,30 @@ fun PlaylistsTab(
             }
             SortButton(PlaylistField.entries, sort, onSelected = { viewModel.sort = it })
         }
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(sorted, key = { it.id }) { playlist ->
-                ListItem(
-                    headlineContent = { Text(playlist.name) },
-                    supportingContent = { Text("${songsOf(playlist.id).size} song(s)") },
-                    modifier = Modifier.clickable { onOpen(playlist.id) },
-                    trailingContent = {
-                        if (playlist.id != FAVORITES_ID) Row {
-                            IconButton(onClick = { renaming = playlist }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Rename")
-                            }
-                            IconButton(onClick = { deleting = playlist }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete")
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                items(sorted, key = { it.id }) { playlist ->
+                    ListItem(
+                        headlineContent = { Text(playlist.name) },
+                        supportingContent = { Text("${songsOf(playlist.id).size} song(s)") },
+                        modifier = Modifier.clickable { onOpen(playlist.id) },
+                        trailingContent = {
+                            if (playlist.id != FAVORITES_ID) Row {
+                                IconButton(onClick = { renaming = playlist }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Rename")
+                                }
+                                IconButton(onClick = { deleting = playlist }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                }
                             }
                         }
-                    }
-                )
+                    )
+                }
+            }
+            if (sort.field == PlaylistField.NAME) {
+                // Favorites is pinned at the top, so it is not indexed
+                val names = sorted.map { if (it.id == FAVORITES_ID) null else it.name }
+                AlphabetIndex(names, sort.reversed, listState, endPadding = 104.dp)
             }
         }
     }
