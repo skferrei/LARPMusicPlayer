@@ -32,7 +32,7 @@ class PlaylistViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { dao.entries().collect { entries = it } }
     }
 
-    // In the order the songs were added
+    // In the order the songs were added, or rearranged by the user
     fun songIds(playlistId: Long) =
         entries.filter { it.playlistId == playlistId }.map { it.songId }
 
@@ -59,6 +59,22 @@ class PlaylistViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleFavorite(songId: String) {
         if (songId in songIds(FAVORITES_ID)) remove(FAVORITES_ID, songId)
         else add(songId, listOf(FAVORITES_ID))
+    }
+
+    // The order is stored in addedAt. Songs not displayed (hidden) keep their place.
+    fun reorder(playlistId: Long, visibleIds: List<String>) {
+        val current = entries.filter { it.playlistId == playlistId }
+        if (current.isEmpty()) return
+        val byId = current.associateBy { it.songId }
+        val moved = visibleIds.mapNotNull { byId[it] }
+        val movedIds = moved.map { it.songId }.toSet()
+        val next = moved.iterator()
+        val start = current.first().addedAt
+        val reordered = current.mapIndexed { i, entry ->
+            val placed = if (entry.songId in movedIds) next.next() else entry
+            placed.copy(addedAt = start + i)
+        }
+        viewModelScope.launch { dao.update(reordered) }
     }
 
     fun rename(id: Long, name: String) {

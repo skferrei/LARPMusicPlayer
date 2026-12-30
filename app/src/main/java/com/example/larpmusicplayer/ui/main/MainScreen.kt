@@ -52,6 +52,7 @@ import com.example.larpmusicplayer.ui.components.SongOptionsSheet
 import com.example.larpmusicplayer.ui.groups.GroupScreen
 import com.example.larpmusicplayer.ui.groups.GroupsTab
 import com.example.larpmusicplayer.ui.nowplaying.NowPlayingScreen
+import com.example.larpmusicplayer.ui.playlists.PlaylistScreen
 import com.example.larpmusicplayer.ui.playlists.PlaylistsTab
 import com.example.larpmusicplayer.ui.queue.QueueScreen
 import com.example.larpmusicplayer.ui.search.SearchScreen
@@ -66,6 +67,7 @@ private const val NOW_PLAYING = "nowPlaying"
 private const val SEARCH = "search"
 private const val ARTIST = "artist:" // followed by the artist key
 private const val ALBUM = "album:" // followed by the album key
+private const val PLAYLIST = "playlist:" // followed by the playlist id
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,7 +84,6 @@ fun MainScreen(
     val artistListState = rememberLazyListState()
     val albumListState = rememberLazyListState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // Pages opened above the tabs, the last one is displayed
     var pages by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -177,6 +178,15 @@ fun MainScreen(
                 onQueueClick = { openPage(QUEUE) },
                 onMoreClick = { optionsId = it.uri.toString() }
             )
+            page != null && page.startsWith(PLAYLIST) -> PlaylistScreen(
+                playlistId = page.removePrefix(PLAYLIST).toLong(),
+                viewModel = viewModel,
+                player = player,
+                onBack = { closePage() },
+                onNowPlayingClick = { openPage(NOW_PLAYING) },
+                onQueueClick = { openPage(QUEUE) },
+                onMoreClick = { optionsId = it.uri.toString() }
+            )
             page != null -> {
                 val isAlbum = page.startsWith(ALBUM)
                 GroupScreen(
@@ -240,11 +250,7 @@ fun MainScreen(
                             list == null -> Text("Scanning...")
                             tab == 1 -> PlaylistsTab(
                                 songs = viewModel.visibleSongs.orEmpty(),
-                                openId = openPlaylistId,
-                                onOpen = { openPlaylistId = it },
-                                onPlay = player::playQueue,
-                                onShuffle = { if (it.isNotEmpty()) player.playQueue(it.shuffled(), 0) },
-                                onMoreClick = { optionsId = it.uri.toString() }
+                                onOpen = { openPage(PLAYLIST + it) }
                             )
                             tab == 2 -> GroupsTab(
                                 groups = viewModel.sortedArtists,
@@ -310,7 +316,7 @@ fun MainScreen(
         SongOptionsSheet(
             song = song,
             player = player,
-            fromPlaylistId = openPlaylistId.takeIf { pagerState.currentPage == 1 && page == null },
+            fromPlaylistId = page?.takeIf { it.startsWith(PLAYLIST) }?.removePrefix(PLAYLIST)?.toLong(),
             // Greyed out on the page it would open
             onGoToArtist = goTo(artistPage),
             onGoToAlbum = goTo(albumPage),

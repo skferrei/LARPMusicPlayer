@@ -11,6 +11,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 const val FAVORITES_ID = 1L
@@ -52,6 +53,10 @@ interface PlaylistDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(entries: List<PlaylistSong>)
+
+    // Saves the new order of a playlist
+    @Update
+    suspend fun update(entries: List<PlaylistSong>)
 
     @Query("UPDATE playlists SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)

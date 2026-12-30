@@ -5,7 +5,6 @@ import com.example.larpmusicplayer.ui.components.SortButton
 import com.example.larpmusicplayer.ui.components.AlphabetIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,11 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,16 +36,11 @@ import com.example.larpmusicplayer.data.FAVORITES_ID
 import com.example.larpmusicplayer.data.Playlist
 import com.example.larpmusicplayer.model.PlaylistField
 import com.example.larpmusicplayer.model.Song
-import com.example.larpmusicplayer.ui.components.SongItem
 
 @Composable
 fun PlaylistsTab(
     songs: List<Song>, // visible songs only, so hidden ones are left out
-    openId: Long?,
-    onOpen: (Long?) -> Unit,
-    onPlay: (List<Song>, Int) -> Unit,
-    onShuffle: (List<Song>) -> Unit,
-    onMoreClick: (Song) -> Unit,
+    onOpen: (Long) -> Unit,
     viewModel: PlaylistViewModel = viewModel()
 ) {
     val songsById = remember(songs) { songs.associateBy { it.uri.toString() } }
@@ -58,33 +50,6 @@ fun PlaylistsTab(
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Playlist?>(null) }
     var deleting by remember { mutableStateOf<Playlist?>(null) }
-
-    val open = viewModel.playlists.find { it.id == openId }
-    if (open != null) {
-        val list = songsOf(open.id)
-        BackHandler { onOpen(null) }
-        Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onOpen(null) }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-                Text("${open.name} (${list.size})", Modifier.weight(1f))
-                IconButton(onClick = { onShuffle(list) }) {
-                    Icon(Icons.Default.Shuffle, contentDescription = "Random play")
-                }
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(list, key = { it.uri.toString() }) { song ->
-                    SongItem(
-                        song = song,
-                        onMoreClick = { onMoreClick(song) },
-                        modifier = Modifier.clickable { onPlay(list, list.indexOf(song)) }
-                    )
-                }
-            }
-        }
-        return
-    }
 
     val byName = compareBy<Playlist, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
     val main = when (sort.field) {
